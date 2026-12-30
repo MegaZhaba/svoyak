@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#b80f2a">
+<title>Свояк: кнопка игрока</title>
+
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;color-scheme:dark;color:#fff;font:17px/1.4 Rubik,system-ui,sans-serif;background:repeating-linear-gradient(90deg,#b80f2a 0 34px,#a90c25 34px 58px,#c41530 58px 80px);touch-action:manipulation;-webkit-user-select:none;user-select:none}
+main{height:100%;display:flex;flex-direction:column;gap:14px;padding:max(16px,env(safe-area-inset-top)) 16px max(20px,env(safe-area-inset-bottom));max-width:560px;margin:auto}
+h1{font:800 34px/1 Unbounded,system-ui,sans-serif;margin:0}
+#join{margin:auto 0;display:grid;gap:14px}
+input,#join button{width:100%;min-height:56px;font:inherit;font-size:20px;border-radius:14px;border:0;padding:8px 16px}
+input{background:#2b030b;color:#fff;border:2px solid #d58a97;-webkit-user-select:text;user-select:text}
+#join button,#mic{background:#ffd43b;color:#2b030b;font-weight:700}
+header{display:flex;justify-content:space-between;gap:12px;align-items:baseline;font-weight:700}
+header span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}header b{font:800 30px/1 Unbounded,system-ui,sans-serif;color:#ffd43b}
+#card{background:#4d0716;border-radius:18px;padding:16px;min-height:0;text-align:center}
+#card p{margin:0;font-size:19px;overflow-wrap:anywhere}#card #hd{color:#ffd43b;font-weight:700;font-size:16px;margin-bottom:6px}#an{color:#ffd43b;font-weight:700;margin-top:8px!important}
+#wrap{flex:1 1 0;min-height:200px;display:grid;place-items:center;container-type:size}
+#buzz{width:min(100cqw,100cqh - 14px,360px);aspect-ratio:1;border:0;border-radius:50%;font:800 clamp(20px,6.4vw,32px)/1.15 Unbounded,system-ui,sans-serif;color:#fff;background:#6d0b20;box-shadow:0 12px 0 #2b030b;padding:18px;touch-action:none}
+#buzz.go{background:#ffd43b;color:#2b030b}#buzz.go:active{transform:translateY(9px);box-shadow:0 3px 0 #2b030b}
+#buzz.win{background:#fff;color:#b80f2a}
+#mic{border:0;border-radius:14px;min-height:58px;font-family:inherit;font-size:18px}
+#sup{flex:1;display:grid;gap:14px;align-content:center;text-align:center}#sup>div{display:grid;gap:14px}#sup p{margin:0;font-size:20px}#sup output{font:800 56px/1 Unbounded,system-ui,sans-serif;color:#ffd43b}#sup .q{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}#sup button{min-height:56px;border:0;border-radius:14px;font:inherit;font-weight:700;background:#6d0b20;color:#fff;padding:4px}#sup #ss{background:#ffd43b;color:#2b030b;font-size:20px;min-height:64px}#br{padding:0;border:0;background:transparent;accent-color:#ffd43b}
+#msg{margin:0;text-align:center;min-height:24px;font-weight:500}
+#ord{margin:0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:6px;justify-content:center;font-size:15px}#ord li{background:#4d0716;border-radius:10px;padding:4px 10px}
+#buzz:disabled{opacity:1}#join p{margin:0}#err{min-height:24px;color:#ffd43b}
+</style></head><body><main>
+<form id="join"><h1>Свояк</h1><div id="pinbox" hidden><label for="pin">Код игры с экрана</label><input id="pin" inputmode="numeric" maxlength="7" autocomplete="off"></div><label for="name">Ваше имя</label><input id="name" maxlength="18" autocomplete="nickname" enterkeyhint="go"><button id="in">В игру</button><p id="err" aria-live="polite"></p></form>
+<header hidden id="top"><span id="me"></span><b id="score">0</b></header>
+<section id="card" hidden><p id="qt" aria-live="polite"></p></section>
+<div id="wrap" hidden><button id="buzz"></button></div>
+<form id="sup" hidden><div id="bet"><p>Ваша ставка</p><output id="bv">0</output><input id="br" type="range" min="0" step="50" aria-label="Ставка"><div class="q"><button type="button" data-f="0">Ничего</button><button type="button" data-f=".5">Половина</button><button type="button" data-f="1">Всё</button></div></div><div id="sa"><output id="cnt"></output><input id="si" maxlength="80" autocomplete="off" placeholder="Ваш ответ" aria-label="Ваш ответ"></div><button id="ss"></button></form>
+<p id="msg" aria-live="polite" hidden></p>
+</main><script src="net.js"></script><script>
+{
+const $=i=>document.getElementById(i),ls={get:k=>{try{return localStorage.getItem(k)||''}catch{return''}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch{}}};
+let code=(new URLSearchParams(location.search).get('k')||'').replace(/\D/g,''),room=null,S=null,joined=false,trying=0,last=0,off=null,best=1e9,pressed='',step='',endAt=0,sent={},lock=null;
+let id=ls.get('svoyak-id');if(!/^[0-9a-f]{12}$/.test(id)){id=rnd(6);ls.set('svoyak-id',id)}
+const me='p'+id;$('name').value=ls.get('svoyak-name');if(code.length!==6)$('pinbox').hidden=false;
+const ERR={taken:'Это имя уже занято. Впишите другое.',full:'Мест больше нет.'};
+function connect(){room?.close();best=1e9;room=new Room(code,'p',got,()=>{if(joined||trying){hello();sync()}draw()})}
+const send=d=>room?.send({...d,id});
+function hello(){if($('name').value.trim())send({t:'join',name:$('name').value})}
+function sync(){for(let i=0;i<5;i++)setTimeout(()=>send({t:'sync',a:Date.now()}),i*250)}
+function show(on){joined=on;$('join').hidden=on;for(const i of['top','card','wrap','msg'])$(i).hidden=!on;if(!on)$('sup').hidden=true}
+function fail(t){clearInterval(trying);trying=0;$('in').disabled=false;show(false);$('err').textContent=t}
+function got(d){
+  if(d.to&&d.to!==id)return;last=Date.now();
+  if(d.t==='sync'){const n=Date.now(),r=n-d.a;if(r<best){best=r;off=d.now-(d.a+r/2)}}
+  if(d.t==='ok'&&!joined){clearInterval(trying);trying=0;$('in').disabled=false;ls.set('svoyak-name',$('name').value.trim());$('err').textContent='';show(true);awake();draw()}
+  if(d.t==='err'){if(d.code==='join'){if(joined)hello()}else fail(ERR[d.code]||'Не получилось войти.')}
+  if(d.t==='kick'){fail('Вас убрали из игры. Можно войти снова.')}
+  if(d.t==='state'){S=d;S.at=Date.now();draw()}
+}
+$('join').onsubmit=e=>{
+  e.preventDefault();if(trying)return;$('name').blur();if(!$('pinbox').hidden)code=$('pin').value.replace(/\D/g,'');
+  if(code.length!==6)return $('err').textContent='Введите шесть цифр с экрана.';if(!$('name').value.trim())return $('err').textContent='Впишите имя.';
+  $('err').textContent='Вхожу…';$('in').disabled=true;let n=0;connect();
+  trying=setInterval(()=>{if(++n>14){const up=room.count();fail(up?'Игра с таким кодом не отвечает. Проверьте код и что табло открыто.':'Нет интернета или сеть не пускает. Попробуйте мобильный интернет.');$('pinbox').hidden=!up;$('pin').value=code;room.close();return}hello()},1000);
+};
+const nm=i=>S.players.find(p=>p.id===i)?.n||'другой игрок';
+function draw(){
+  if(!joined||!S)return;const p=S.players.find(x=>x.id===me),o=S.order,b=$('buzz'),mine=o.find(x=>x.id===me),blocked=S.blocked.includes(me);
+  $('me').textContent=p?.n||ls.get('svoyak-name');$('score').textContent=p?.s??0;
+  const hot=['ask','listen'].includes(S.stage),by=o[0]?.id||(S.stage==='listen'?S.by:null),win=hot&&by===me,hit=S.stage==='ask'&&!by&&pressed===S.seq,go=S.stage==='ask'&&!by&&!blocked&&!!p&&!hit;
+  b.className=win?'win':go?'go':'';b.disabled=!go;b.textContent=win?'Вы первый! Отвечайте':hit?'Нажато!':go?'Ответить':hot&&by?'Отвечает '+nm(by):hot&&blocked?'Вы уже отвечали':'Ждём вопрос';
+  const pl=1+S.players.filter(x=>x.s>(p?.s??0)).length,u=S.stage==='super'?S.sup:null,play=u&&u.el.includes(me),need=play&&(u.step==='bet'&&!u.bet.includes(me)||u.step==='q'&&!u.ans.includes(me));
+  let t='';if(S.stage==='lobby')t='Вы в игре! Ждём начала.';if(S.stage==='break')t=`Раунд ${S.round} окончен. Вы на ${pl}-м месте.`;if(S.stage==='end')t=pl===1?'Игра окончена. Вы победили!':`Игра окончена. Вы на ${pl}-м месте.`;
+  if(u)t=!play?'Супер-игра. Ставку делают те, у кого счёт больше нуля.':u.step==='bet'?(need?'Супер-игра! Тема: '+u.name:'Ставка принята: '+(sent.bet??'')):u.step==='q'?(need?'Вопрос на большом экране. Впишите ответ.':'Ответ принят. Ждём остальных.'):'Смотрите на экран: проверяем ответы.';
+  $('qt').textContent=t;$('card').hidden=!t;$('wrap').hidden=!!u;$('sup').hidden=!need;
+  if(u?.step==='q')endAt=S.at+S.left;
+  const key=u?u.step+u.name:'';if(key!==step){step=key;if(u?.step==='bet'){sent={};const s=p?.s||0;$('br').max=s;$('br').step=s%50?1:50;$('br').value=0;$('bv').textContent=0}$('si').value='';$('ss').disabled=false}
+  if(need){$('bet').hidden=u.step!=='bet';$('sa').hidden=u.step!=='q';$('ss').textContent=u.step==='bet'?'Поставить':'Отправить ответ'}
+  $('msg').textContent=!room.count()?'Связь пропала, подключаюсь…':Date.now()-last>14000?'Табло не отвечает…':hot&&mine&&mine.ms>0?`Вы опоздали на ${(mine.ms/1000).toFixed(2).replace('.',',')} с`:'';
+  if(win&&pressed!=='w'+S.seq){pressed='w'+S.seq;navigator.vibrate?.([80,40,160])}
+}
+$('buzz').addEventListener('pointerdown',e=>{e.preventDefault();if($('buzz').disabled||S?.stage!=='ask'||pressed===S.seq)return;const seq=pressed=S.seq,at=off===null?null:Date.now()+off;navigator.vibrate?.(30);draw();
+  const again=n=>{if(S.seq!==seq||S.stage!=='ask'||S.order.length)return;send({t:'buzz',seq,at});if(n)setTimeout(()=>again(n-1),700);else{pressed='';draw()}};again(5)});
+$('br').oninput=()=>$('bv').textContent=$('br').value;
+$('bet').onclick=e=>{const f=e.target.dataset.f;if(f===undefined)return;$('br').value=Math.floor($('br').max*f);$('bv').textContent=$('br').value};
+$('sup').onsubmit=e=>{e.preventDefault();const st=S.sup.step,v=st==='bet'?$('br').value:$('si').value.trim();if(v==='')return;sent[st]=v;$('ss').disabled=true;const k=step;
+  const again=n=>{const u=S.sup;if(step!==k||!u||(st==='bet'?u.bet:u.ans).includes(me))return;if(!n){$('ss').disabled=false;$('msg').textContent='Не дошло, отправьте ещё раз.';return}send({t:'super',step:st,v});setTimeout(()=>again(n-1),700)};again(8)};
+setInterval(()=>{if(S?.sup?.step==='q')$('cnt').textContent=Math.max(0,Math.ceil((endAt-Date.now())/1000));},250);
+setInterval(()=>{if(joined){send({t:'hb'});if(Date.now()-last>14000)hello();draw()}},4000);
+setInterval(()=>{if(joined&&S?.stage!=='ask'){best+=20;sync()}},60000);
+async function awake(){try{if(joined&&!document.hidden)lock=await navigator.wakeLock?.request('screen')}catch{}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&joined){awake();connect()}});
+if(code.length===6&&ls.get('svoyak-name')&&ls.get('svoyak-last')===code)$('join').requestSubmit();
+addEventListener('pagehide',()=>joined&&ls.set('svoyak-last',code));
+addEventListener('pageshow',e=>{if(e.persisted&&joined)connect()});
+}
+</script></body></html>
