@@ -26,11 +26,12 @@ const Net=(()=>{
   let pin='';try{pin=localStorage.getItem('svoyak-pin')||''}catch{}
   if(!/^\d{6}$/.test(pin)){pin=String(100000+crypto.getRandomValues(new Uint32Array(1))[0]%900000);try{localStorage.setItem('svoyak-pin',pin)}catch{}}
   const tabs='BroadcastChannel'in self?new BroadcastChannel('svoyak-board'):null,me=rnd(4);
+  let vn=0;const ver=()=>vn=Math.max(vn+1,Date.now()); // чтобы запоздавшее сообщение не вернуло старый экран
   const order=()=>presses.length&&decided===st.seq?presses.map((p,k)=>({id:p.id,ms:k?Math.max(1,Math.round(p.at-presses[0].at)):0})):[];
   const roster=()=>onhost({t:'roster',list:[...phones].map(([id,p])=>({id,n:p.n,on:p.on}))});
-  // на телефоны не уходят ни вопросы, ни ответы, ни чужие ставки
-  function pub(){const u=st.sup;return{t:'state',stage:st.stage,seq:st.seq,order:order(),by:st.by,players:st.players.map(p=>({id:p.id,n:p.n,s:p.s})),blocked:st.blocked,round:st.round,
-    sup:u?{step:u.step,name:u.name,el:u.el,bet:u.el.filter(i=>st.priv?.[i]?.bet!==undefined),ans:u.el.filter(i=>st.priv?.[i]?.ans!==undefined)}:null,left:st.end?Math.max(0,st.end-Date.now()):0}}
+  // на телефоны уходит вопрос, но не ответ и не чужие ставки
+  function pub(){const u=st.sup;return{t:'state',v:ver(),stage:st.stage,seq:st.seq,head:st.head||'',q:st.q||'',order:order(),by:st.by,players:st.players.map(p=>({id:p.id,n:p.n,s:p.s})),blocked:st.blocked,round:st.round,
+    sup:u?{step:u.step,name:u.name,q:u.q||'',el:u.el,bet:u.el.filter(i=>st.priv?.[i]?.bet!==undefined),ans:u.el.filter(i=>st.priv?.[i]?.ans!==undefined)}:null,left:st.end?Math.max(0,st.end-Date.now()):0}}
   const tell=()=>room.send(pub());
   function press(id,at){
     const now=Date.now();if(st.stage!=='ask'&&!presses.length)return;if(st.blocked.includes(id)||!st.players.some(p=>p.id===id)||presses.some(p=>p.id===id))return;
@@ -52,18 +53,33 @@ const Net=(()=>{
     if(d.t==='buzz'&&d.seq===st.seq)press(id,d.at);
     if(d.t==='super'&&st.stage==='super'&&st.sup?.step===d.step&&['bet','q'].includes(d.step))onhost({t:'super',id,step:d.step,v:String(d.v??'').slice(0,80)});
   }
-  function start(){room=new Room(pin,'h',take,()=>onhost({t:'link'}))}
+  // окно ведущего: отдельный ключ и отдельный канал
+  let hkey='',hroom=null,hst=null;const hosts=new Map(),done=new Set();
+  const newKey=()=>{hkey=[...crypto.getRandomValues(new Uint32Array(12))].map(x=>x%10).join('');try{localStorage.setItem('svoyak-host',hkey)}catch{}};
+  try{hkey=localStorage.getItem('svoyak-host')||''}catch{}if(!/^\d{12}$/.test(hkey))newKey();
+  const tellHost=()=>{if(hst&&hroom)hroom.send({t:'host',v:ver(),...hst})};
+  const count=()=>onhost({t:'hosts',n:hosts.size});
+  function hostTake(d){
+    const id=String(d.id||'').slice(0,16);if(!id)return;const nw=!hosts.has(id);hosts.set(id,Date.now());if(nw)count();
+    if(d.t==='hello')tellHost();
+    if(d.t==='act'){const n=String(d.n);if(!done.has(n)){done.add(n);onhost(d)}hroom.send({t:'did',n});}
+  }
+  function hostStart(){hroom?.close();hroom=new Room('host'+hkey,'h',hostTake)}
+  function hostReset(){hosts.clear();newKey();hostStart();tellHost()}
+  const hostUrl=()=>{const u=new URL('h.html',location.href);u.hash='';u.search='?h='+hkey;return u.href};
+  function start(){hostStart();room=new Room(pin,'h',take,()=>onhost({t:'link'}))}
   function post(p,d){
     if(p==='state'){if(d.seq!==st.seq)presses=[];st=d;tell()}
+    if(p==='host'){hst=d;tellHost()}
     if(p==='buzz')press(d.id);
     if(p==='kick'){phones.delete(d.id);room.send({t:'kick',to:d.id.slice(1)});roster()}
     return Promise.resolve({});
   }
   function on(f){
     onhost=f;start();roster();
-    setInterval(()=>{const now=Date.now();let ch=false;for(const p of phones.values())if(p.on&&now-p.at>13000){p.on=false;ch=true}if(ch)roster();tell()},4000);
-    if(tabs){tabs.onmessage=e=>{if(e.data!==me){room.close();onhost({t:'bye'})}};tabs.postMessage(me)}
+    setInterval(()=>{const now=Date.now();let ch=false;for(const p of phones.values())if(p.on&&now-p.at>13000){p.on=false;ch=true}if(ch)roster();tell();let g=false;for(const[i,t]of hosts)if(now-t>13000){hosts.delete(i);g=true}if(g)count();tellHost()},4000);
+    if(tabs){tabs.onmessage=e=>{if(e.data!==me){room.close();hroom.close();onhost({t:'bye'})}};tabs.postMessage(me)}
   }
   function info(){const base=new URL('p.html',location.href);base.search=base.hash='';const url=base.href+'?k='+pin,n=room?room.count():0;return{url,qr:qrSvg(url),pin,addr:base.host+base.pathname,up:n>0}}
-  return{post,on,info};
+  return{post,on,info,hostUrl,hostReset};
 })();

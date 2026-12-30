@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#2b030b"><meta name="robots" content="noindex">
+<title>Свояк: окно ведущего</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&family=Unbounded:wght@600;800&display=swap">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}[hidden]{display:none!important}
+body{margin:0;color-scheme:dark;color:#fff;background:#2b030b;font:17px/1.4 Rubik,system-ui,sans-serif;touch-action:manipulation}
+main{max-width:620px;margin:auto;min-height:100dvh;display:flex;flex-direction:column;gap:14px;padding:max(16px,env(safe-area-inset-top)) 16px max(20px,env(safe-area-inset-bottom))}
+p{margin:0;overflow-wrap:anywhere}
+#hd{color:#ffd9d6;font-weight:500}#q{font-size:21px;font-weight:500;line-height:1.35}
+#box{background:#fff4e0;color:#2b030b;border-radius:18px;padding:16px}#box small{display:block;font-size:15px;color:#6d0b20}#a{font:800 clamp(24px,7vw,34px)/1.2 Unbounded,system-ui,sans-serif}
+#by{background:#ffd43b;color:#2b030b;border-radius:14px;padding:12px 16px;font-size:20px;font-weight:700}
+#acts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+button{min-height:56px;border:0;border-radius:14px;padding:8px 14px;font:inherit;font-weight:500;color:#fff;background:#8a0c21;grid-column:1/-1;cursor:pointer}button:disabled{opacity:.5}
+:focus-visible{outline:3px solid #fff;outline-offset:2px}
+button.yes,button.no{grid-column:auto;min-height:84px;font-size:20px;font-weight:700}button.yes{background:#fff;color:#1d6b2d}button.no{background:#4d0716;border:2px solid #d58a97}button.main{background:#ffd43b;color:#2b030b;font-weight:700}
+ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}#rows li{background:#4d0716;border-radius:14px;padding:12px 14px;display:grid;grid-template-columns:1fr 1fr;gap:8px}#rows li p{grid-column:1/-1}#rows button{grid-column:auto;min-height:48px;background:#2b030b;color:#ffd9d6}#rows .sel{background:#ffd43b;color:#2b030b;font-weight:700}
+#pl{margin-top:auto;display:flex;flex-wrap:wrap;gap:6px;padding-top:10px}#pl li{background:#4d0716;border-radius:10px;padding:4px 12px}#pl b{color:#ffd43b}
+#st{color:#ffd43b;min-height:24px}
+</style></head><body><main>
+<p id="st" aria-live="polite">Подключаюсь к табло…</p>
+<p id="hd"></p><p id="q"></p>
+<div id="box" hidden><small id="al"></small><p id="a"></p></div>
+<p id="by" aria-live="polite" hidden></p>
+<ul id="rows"></ul><div id="acts"></div><ul id="pl" aria-label="Счёт"></ul>
+</main><script src="net.js"></script><script>
+{
+const $=i=>document.getElementById(i),key=(new URLSearchParams(location.search).get('h')||'').replace(/\D/g,''),id=rnd(6);
+let room=null,H=null,last=0,wait='',lock=null;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+function connect(){room?.close();room=new Room('host'+key,'p',got,()=>{room.send({t:'hello',id});status()})}
+function got(d){last=Date.now();if(d.t==='host'){if(d.v<H?.v&&H.v-d.v<60000)return;H=d;draw()}if(d.t==='did'&&d.n===wait){wait='';draw()}status()}
+// нажатие повторяется, пока табло не подтвердит; номер не даёт засчитать его дважды
+function act(m){if(wait||!H)return;const n=wait=rnd(6),msg={...m,t:'act',id,n,key:H.key};draw();let k=0;const go=()=>{if(wait!==n)return;if(++k>8){wait='';draw();$('st').textContent='Табло не ответило. Нажмите ещё раз.';return}room.send(msg);setTimeout(go,700)};go()}
+function status(){$('st').textContent=!room.count()?'Нет связи, подключаюсь…':!last?'Жду табло. Проверьте, что оно открыто.':Date.now()-last>14000?'Табло не отвечает. Если код сменили, отсканируйте новый.':''}
+function draw(){
+  $('hd').textContent=H.head;$('q').textContent=H.q;$('box').hidden=!H.a;$('a').textContent=H.a;$('al').textContent=H.open?'Ответ, его видят все':H.hide?'Ответ. Вопрос игроки ещё не видят':'Ответ, виден только вам';
+  $('by').hidden=!H.by;$('by').textContent=H.by?'Отвечает '+H.by:'';const dis=wait?'disabled':'';
+  $('rows').innerHTML=(H.rows||[]).map(r=>`<li><p><b>${esc(r.n)}</b>: ${r.bet===undefined?'выбирает ставку':'ставка '+r.bet}${H.hide?'':', '+(r.ans?'«'+esc(r.ans)+'»':H.judge?'нет ответа':'пишет ответ')}</p>${H.judge?`<button data-j="${esc(r.id)}" data-ok="1" class="${r.ok?'sel':''}" aria-pressed="${r.ok}" ${dis}>Засчитать</button><button data-j="${esc(r.id)}" class="${r.ok?'':'sel'}" aria-pressed="${!r.ok}" ${dis}>Не засчитать</button>`:''}</li>`).join('');
+  $('acts').innerHTML=H.acts.map(([a,l])=>`<button data-a="${a}" class="${/^(yes|no)$/.test(a)?a:/^(next|sq|close|fin)$/.test(a)?'main':''}" ${dis}>${esc(l)}</button>`).join('');
+  $('pl').innerHTML=H.players.map(p=>`<li>${esc(p.n)} <b>${p.s}</b></li>`).join('');
+}
+$('acts').onclick=e=>{const a=e.target.dataset.a;if(a)act({a})};
+$('rows').onclick=e=>{const d=e.target.dataset;if(d.j)act({a:'judge',who:d.j,ok:!!d.ok})};
+async function awake(){try{if(!document.hidden)lock=await navigator.wakeLock?.request('screen')}catch{}}
+if(key.length!==12)$('st').textContent='Откройте это окно по коду с табло: кнопка «Окно ведущего».';
+else{
+  connect();awake();setInterval(()=>{room.send({t:last&&Date.now()-last<9000?'hb':'hello',id});status()},4000);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)return;awake();const t=Date.now();room.send({t:'hello',id});setTimeout(()=>{if(last<t)connect()},1500)});
+}
+}
+</script></body></html>

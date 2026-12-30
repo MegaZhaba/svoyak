@@ -14,8 +14,8 @@ input{background:#2b030b;color:#fff;border:2px solid #d58a97;-webkit-user-select
 #join button,#mic{background:#ffd43b;color:#2b030b;font-weight:700}
 header{display:flex;justify-content:space-between;gap:12px;align-items:baseline;font-weight:700}
 header span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}header b{font:800 30px/1 Unbounded,system-ui,sans-serif;color:#ffd43b}
-#card{background:#4d0716;border-radius:18px;padding:16px;min-height:0;text-align:center}
-#card p{margin:0;font-size:19px;overflow-wrap:anywhere}#card #hd{color:#ffd43b;font-weight:700;font-size:16px;margin-bottom:6px}#an{color:#ffd43b;font-weight:700;margin-top:8px!important}
+#card{background:#4d0716;border-radius:18px;padding:16px;text-align:center;flex:none;max-height:42%;overflow:auto}
+#card p{margin:0;font-size:21px;font-weight:500;line-height:1.35;overflow-wrap:anywhere}#card #hd{color:#ffd43b;font-weight:700;font-size:16px;margin-bottom:6px}#an{color:#ffd43b;font-weight:700;margin-top:8px!important}
 #wrap{flex:1 1 0;min-height:200px;display:grid;place-items:center;container-type:size}
 #buzz{width:min(100cqw,100cqh - 14px,360px);aspect-ratio:1;border:0;border-radius:50%;font:800 clamp(20px,6.4vw,32px)/1.15 Unbounded,system-ui,sans-serif;color:#fff;background:#6d0b20;box-shadow:0 12px 0 #2b030b;padding:18px;touch-action:none}
 #buzz.go{background:#ffd43b;color:#2b030b}#buzz.go:active{transform:translateY(9px);box-shadow:0 3px 0 #2b030b}
@@ -28,7 +28,7 @@ header span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}header b{f
 </style></head><body><main>
 <form id="join"><h1>Свояк</h1><div id="pinbox" hidden><label for="pin">Код игры с экрана</label><input id="pin" inputmode="numeric" maxlength="7" autocomplete="off"></div><label for="name">Ваше имя</label><input id="name" maxlength="18" autocomplete="nickname" enterkeyhint="go"><button id="in">В игру</button><p id="err" aria-live="polite"></p></form>
 <header hidden id="top"><span id="me"></span><b id="score">0</b></header>
-<section id="card" hidden><p id="qt" aria-live="polite"></p></section>
+<section id="card" hidden><p id="hd"></p><p id="qt" aria-live="polite"></p></section>
 <div id="wrap" hidden><button id="buzz"></button></div>
 <form id="sup" hidden><div id="bet"><p>Ваша ставка</p><output id="bv">0</output><input id="br" type="range" min="0" step="50" aria-label="Ставка"><div class="q"><button type="button" data-f="0">Ничего</button><button type="button" data-f=".5">Половина</button><button type="button" data-f="1">Всё</button></div></div><div id="sa"><output id="cnt"></output><input id="si" maxlength="80" autocomplete="off" placeholder="Ваш ответ" aria-label="Ваш ответ"></div><button id="ss"></button></form>
 <p id="msg" aria-live="polite" hidden></p>
@@ -51,7 +51,7 @@ function got(d){
   if(d.t==='ok'&&!joined){clearInterval(trying);trying=0;$('in').disabled=false;ls.set('svoyak-name',$('name').value.trim());$('err').textContent='';show(true);awake();draw()}
   if(d.t==='err'){if(d.code==='join'){if(joined)hello()}else fail(ERR[d.code]||'Не получилось войти.')}
   if(d.t==='kick'){fail('Вас убрали из игры. Можно войти снова.')}
-  if(d.t==='state'){S=d;S.at=Date.now();draw()}
+  if(d.t==='state'){if(d.v<S?.v&&S.v-d.v<60000)return;S=d;S.at=Date.now();draw()}
 }
 $('join').onsubmit=e=>{
   e.preventDefault();if(trying)return;$('name').blur();if(!$('pinbox').hidden)code=$('pin').value.replace(/\D/g,'');
@@ -64,11 +64,12 @@ function draw(){
   if(!joined||!S)return;const p=S.players.find(x=>x.id===me),o=S.order,b=$('buzz'),mine=o.find(x=>x.id===me),blocked=S.blocked.includes(me);
   $('me').textContent=p?.n||ls.get('svoyak-name');$('score').textContent=p?.s??0;
   const hot=['ask','listen'].includes(S.stage),by=o[0]?.id||(S.stage==='listen'?S.by:null),win=hot&&by===me,hit=S.stage==='ask'&&!by&&pressed===S.seq,go=S.stage==='ask'&&!by&&!blocked&&!!p&&!hit;
-  b.className=win?'win':go?'go':'';b.disabled=!go;b.textContent=win?'Вы первый! Отвечайте':hit?'Нажато!':go?'Ответить':hot&&by?'Отвечает '+nm(by):hot&&blocked?'Вы уже отвечали':'Ждём вопрос';
+  b.className=win?'win':go?'go':'';b.disabled=!go;b.textContent=win?'Вы первый! Отвечайте':hit?'Нажато!':go?'Ответить':hot&&by?'Отвечает '+nm(by):hot&&blocked?'Вы уже отвечали':S.stage==='done'?'Вопрос сыгран':'Ждём вопрос';
   const pl=1+S.players.filter(x=>x.s>(p?.s??0)).length,u=S.stage==='super'?S.sup:null,play=u&&u.el.includes(me),need=play&&(u.step==='bet'&&!u.bet.includes(me)||u.step==='q'&&!u.ans.includes(me));
-  let t='';if(S.stage==='lobby')t='Вы в игре! Ждём начала.';if(S.stage==='break')t=`Раунд ${S.round} окончен. Вы на ${pl}-м месте.`;if(S.stage==='end')t=pl===1?'Игра окончена. Вы победили!':`Игра окончена. Вы на ${pl}-м месте.`;
-  if(u)t=!play?'Супер-игра. Ставку делают те, у кого счёт больше нуля.':u.step==='bet'?(need?'Супер-игра! Тема: '+u.name:'Ставка принята: '+(sent.bet??'')):u.step==='q'?(need?'Вопрос на большом экране. Впишите ответ.':'Ответ принят. Ждём остальных.'):'Смотрите на экран: проверяем ответы.';
-  $('qt').textContent=t;$('card').hidden=!t;$('wrap').hidden=!!u;$('sup').hidden=!need;
+  let t='',h='';if(['ask','listen','done'].includes(S.stage)){h=S.head;t=S.q}if(S.stage==='lobby')t='Вы в игре! Ждём начала.';if(S.stage==='break')t=`Раунд ${S.round} окончен. Вы на ${pl}-м месте.`;if(S.stage==='end')t=pl===1?'Игра окончена. Вы победили!':`Игра окончена. Вы на ${pl}-м месте.`;
+  if(u)t=!play?'Супер-игра. Ставку делают те, у кого счёт больше нуля.':u.step==='bet'?(need?'Супер-игра! Тема: '+u.name:'Ставка принята: '+(sent.bet??'')):u.step==='q'?u.q:'Ведущий проверяет ответы.';
+  if(u?.step==='q'&&play)h=need?'Впишите ответ':'Ответ принят. Ждём остальных.';
+  $('hd').textContent=h;$('hd').hidden=!h;$('qt').textContent=t;$('card').hidden=!t;$('wrap').hidden=!!u;$('sup').hidden=!need;
   if(u?.step==='q')endAt=S.at+S.left;
   const key=u?u.step+u.name:'';if(key!==step){step=key;if(u?.step==='bet'){sent={};const s=p?.s||0;$('br').max=s;$('br').step=s%50?1:50;$('br').value=0;$('bv').textContent=0}$('si').value='';$('ss').disabled=false}
   if(need){$('bet').hidden=u.step!=='bet';$('sa').hidden=u.step!=='q';$('ss').textContent=u.step==='bet'?'Поставить':'Отправить ответ'}
@@ -85,7 +86,9 @@ setInterval(()=>{if(S?.sup?.step==='q')$('cnt').textContent=Math.max(0,Math.ceil
 setInterval(()=>{if(joined){send({t:'hb'});if(Date.now()-last>14000)hello();draw()}},4000);
 setInterval(()=>{if(joined&&S?.stage!=='ask'){best+=20;sync()}},60000);
 async function awake(){try{if(joined&&!document.hidden)lock=await navigator.wakeLock?.request('screen')}catch{}}
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&joined){awake();connect()}});
+// живое соединение не рвём: переподключаемся, только если табло не откликнулось
+function wake(){const t=Date.now();awake();hello();sync();setTimeout(()=>{if(joined&&last<t)connect()},1500)}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&joined)wake()});
 if(code.length===6&&ls.get('svoyak-name')&&ls.get('svoyak-last')===code)$('join').requestSubmit();
 addEventListener('pagehide',()=>joined&&ls.set('svoyak-last',code));
 addEventListener('pageshow',e=>{if(e.persisted&&joined)connect()});
