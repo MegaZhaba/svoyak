@@ -23,7 +23,7 @@ ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}#rows li{background:#
 <div id="box" hidden><small id="al"></small><p id="a"></p></div>
 <p id="by" aria-live="polite" hidden></p>
 <ul id="rows"></ul><div id="acts"></div><ul id="pl" aria-label="Счёт"></ul>
-</main><script src="net.js"></script><script>
+</main><script src="net.js?v=2"></script><script>
 {
 const $=i=>document.getElementById(i),key=(new URLSearchParams(location.search).get('h')||'').replace(/\D/g,''),id=rnd(6);
 let room=null,H=null,last=0,wait='',lock=null;

@@ -32,7 +32,7 @@ header span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}header b{f
 <div id="wrap" hidden><button id="buzz"></button></div>
 <form id="sup" hidden><div id="bet"><p>Ваша ставка</p><output id="bv">0</output><input id="br" type="range" min="0" step="50" aria-label="Ставка"><div class="q"><button type="button" data-f="0">Ничего</button><button type="button" data-f=".5">Половина</button><button type="button" data-f="1">Всё</button></div></div><div id="sa"><output id="cnt"></output><input id="si" maxlength="80" autocomplete="off" placeholder="Ваш ответ" aria-label="Ваш ответ"></div><button id="ss"></button></form>
 <p id="msg" aria-live="polite" hidden></p>
-</main><script src="net.js"></script><script>
+</main><script src="net.js?v=2"></script><script>
 {
 const $=i=>document.getElementById(i),ls={get:k=>{try{return localStorage.getItem(k)||''}catch{return''}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch{}}};
 let code=(new URLSearchParams(location.search).get('k')||'').replace(/\D/g,''),room=null,S=null,joined=false,trying=0,last=0,off=null,best=1e9,pressed='',step='',endAt=0,sent={},lock=null;
