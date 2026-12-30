@@ -24,41 +24,48 @@ header span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}header b{f
 #sup{flex:1;display:grid;gap:14px;align-content:center;text-align:center}#sup>div{display:grid;gap:14px}#sup p{margin:0;font-size:20px}#sup output{font:800 56px/1 Unbounded,system-ui,sans-serif;color:#ffd43b}#sup .q{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}#sup button{min-height:56px;border:0;border-radius:14px;font:inherit;font-weight:700;background:#6d0b20;color:#fff;padding:4px}#sup #ss{background:#ffd43b;color:#2b030b;font-size:20px;min-height:64px}#br{padding:0;border:0;background:transparent;accent-color:#ffd43b}
 #msg{margin:0;text-align:center;min-height:24px;font-weight:500}
 #ord{margin:0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:6px;justify-content:center;font-size:15px}#ord li{background:#4d0716;border-radius:10px;padding:4px 10px}
-#buzz:disabled{opacity:1}#join p{margin:0}#err{min-height:24px;color:#ffd43b}
+#buzz:disabled{opacity:1}#join p{margin:0}#join #hin{background:#4d0716;color:#fff}#join button:disabled{opacity:.5}#out{align-self:center;background:none;border:0;color:#ffd9d6;font:inherit;font-size:16px;text-decoration:underline;min-height:44px;padding:0 16px}#err{min-height:24px;color:#ffd43b}
 </style></head><body><main>
-<form id="join"><h1>Свояк</h1><div id="pinbox" hidden><label for="pin">Код игры с экрана</label><input id="pin" inputmode="numeric" maxlength="7" autocomplete="off"></div><label for="name">Ваше имя</label><input id="name" maxlength="18" autocomplete="nickname" enterkeyhint="go"><button id="in">В игру</button><p id="err" aria-live="polite"></p></form>
+<form id="join"><h1>Свояк</h1><div id="pinbox" hidden><label for="pin">Код игры с экрана</label><input id="pin" inputmode="numeric" maxlength="7" autocomplete="off"></div><label for="name">Ваше имя</label><input id="name" maxlength="18" autocomplete="nickname" enterkeyhint="go"><button id="in">Я участник</button><button id="hin" type="button">Я ведущий</button><p id="err" aria-live="polite"></p></form>
 <header hidden id="top"><span id="me"></span><b id="score">0</b></header>
 <section id="card" hidden><p id="hd"></p><p id="qt" aria-live="polite"></p></section>
 <div id="wrap" hidden><button id="buzz"></button></div>
 <form id="sup" hidden><div id="bet"><p>Ваша ставка</p><output id="bv">0</output><input id="br" type="range" min="0" step="50" aria-label="Ставка"><div class="q"><button type="button" data-f="0">Ничего</button><button type="button" data-f=".5">Половина</button><button type="button" data-f="1">Всё</button></div></div><div id="sa"><output id="cnt"></output><input id="si" maxlength="80" autocomplete="off" placeholder="Ваш ответ" aria-label="Ваш ответ"></div><button id="ss"></button></form>
-<p id="msg" aria-live="polite" hidden></p>
-</main><script src="net.js?v=2"></script><script>
+<p id="msg" aria-live="polite" hidden></p><button id="out" hidden>Выйти</button>
+</main><script src="net.js?v=3"></script><script>
 {
 const $=i=>document.getElementById(i),ls={get:k=>{try{return localStorage.getItem(k)||''}catch{return''}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch{}}};
 let code=(new URLSearchParams(location.search).get('k')||'').replace(/\D/g,''),room=null,S=null,joined=false,trying=0,last=0,off=null,best=1e9,pressed='',step='',endAt=0,sent={},lock=null;
 let id=ls.get('svoyak-id');if(!/^[0-9a-f]{12}$/.test(id)){id=rnd(6);ls.set('svoyak-id',id)}
 const me='p'+id;$('name').value=ls.get('svoyak-name');if(code.length!==6)$('pinbox').hidden=false;
-const ERR={taken:'Это имя уже занято. Впишите другое.',full:'Мест больше нет.'};
-function connect(){room?.close();best=1e9;room=new Room(code,'p',got,()=>{if(joined||trying){hello();sync()}draw()})}
+let role='play',busyHost=false;
+const ERR={host:'Ведущий уже есть. Заходите участником или смените ведущего на табло.',taken:'Это имя уже занято. Впишите другое.',full:'Мест больше нет.'};
+function connect(){room?.close();best=1e9;room=new Room(code,'p',got,()=>{if(joined||trying){ask();sync()}else send({t:'hello'});draw()})}
 const send=d=>room?.send({...d,id});
 function hello(){if($('name').value.trim())send({t:'join',name:$('name').value})}
+const ask=()=>role==='host'?send({t:'host'}):hello();
 function sync(){for(let i=0;i<5;i++)setTimeout(()=>send({t:'sync',a:Date.now()}),i*250)}
-function show(on){joined=on;$('join').hidden=on;for(const i of['top','card','wrap','msg'])$(i).hidden=!on;if(!on)$('sup').hidden=true}
-function fail(t){clearInterval(trying);trying=0;$('in').disabled=false;show(false);$('err').textContent=t}
+function show(on){joined=on;$('join').hidden=on;for(const i of['top','card','wrap','msg','out'])$(i).hidden=!on;if(!on)$('sup').hidden=true}
+function fail(t){clearInterval(trying);trying=0;$('in').disabled=false;$('hin').disabled=busyHost;role='play';show(false);$('err').textContent=t}
 function got(d){
   if(d.to&&d.to!==id)return;last=Date.now();
   if(d.t==='sync'){const n=Date.now(),r=n-d.a;if(r<best){best=r;off=d.now-(d.a+r/2)}}
-  if(d.t==='ok'&&!joined){clearInterval(trying);trying=0;$('in').disabled=false;ls.set('svoyak-name',$('name').value.trim());$('err').textContent='';show(true);awake();draw()}
+  if(d.t==='here'){busyHost=d.host;if(!trying&&!joined){$('hin').disabled=busyHost;$('hin').textContent=busyHost?'Ведущий уже есть':'Я ведущий'}}
+  if(d.t==='hostok'&&role==='host'&&trying){clearInterval(trying);ls.set('svoyak-hk',d.key);ls.set('svoyak-last',code);ls.set('svoyak-role','host');room.close();location.replace('h.html?k='+code);return}
+  if(d.t==='ok'&&!joined){ls.set('svoyak-role','play');ls.set('svoyak-last',code);clearInterval(trying);trying=0;$('in').disabled=false;ls.set('svoyak-name',$('name').value.trim());$('err').textContent='';show(true);awake();draw()}
   if(d.t==='err'){if(d.code==='join'){if(joined)hello()}else fail(ERR[d.code]||'Не получилось войти.')}
   if(d.t==='kick'){fail('Вас убрали из игры. Можно войти снова.')}
   if(d.t==='state'){if(d.v<S?.v&&S.v-d.v<60000)return;S=d;S.at=Date.now();draw()}
 }
-$('join').onsubmit=e=>{
-  e.preventDefault();if(trying)return;$('name').blur();if(!$('pinbox').hidden)code=$('pin').value.replace(/\D/g,'');
-  if(code.length!==6)return $('err').textContent='Введите шесть цифр с экрана.';if(!$('name').value.trim())return $('err').textContent='Впишите имя.';
-  $('err').textContent='Вхожу…';$('in').disabled=true;let n=0;connect();
-  trying=setInterval(()=>{if(++n>14){const up=room.count();fail(up?'Игра с таким кодом не отвечает. Проверьте код и что табло открыто.':'Нет интернета или сеть не пускает. Попробуйте мобильный интернет.');$('pinbox').hidden=!up;$('pin').value=code;room.close();return}hello()},1000);
-};
+function enter(r){
+  if(trying)return;$('name').blur();const was=code;if(!$('pinbox').hidden)code=$('pin').value.replace(/\D/g,'');
+  if(code.length!==6)return $('err').textContent='Введите шесть цифр с экрана.';if(r==='play'&&!$('name').value.trim())return $('err').textContent='Впишите имя.';
+  role=r;$('err').textContent='Вхожу…';$('in').disabled=$('hin').disabled=true;let n=0;
+  trying=setInterval(()=>{if(++n>14){const up=room.count();fail(up?'Игра с таким кодом не отвечает. Проверьте код и что табло открыто.':'Нет интернета или сеть не пускает. Попробуйте мобильный интернет.');$('pinbox').hidden=!up;$('pin').value=code;return}ask()},1000);
+  if(!room||room.closed||was!==code)connect();else{ask();sync()}
+}
+$('join').onsubmit=e=>{e.preventDefault();enter('play')};$('hin').onclick=()=>enter('host');
+$('out').onclick=()=>{send({t:'leave'});ls.set('svoyak-last','');S=null;show(false);$('err').textContent='';send({t:'hello'})};
 const nm=i=>S.players.find(p=>p.id===i)?.n||'другой игрок';
 function draw(){
   if(!joined||!S)return;const p=S.players.find(x=>x.id===me),o=S.order,b=$('buzz'),mine=o.find(x=>x.id===me),blocked=S.blocked.includes(me);
@@ -89,8 +96,7 @@ async function awake(){try{if(joined&&!document.hidden)lock=await navigator.wake
 // живое соединение не рвём: переподключаемся, только если табло не откликнулось
 function wake(){const t=Date.now();awake();hello();sync();setTimeout(()=>{if(joined&&last<t)connect()},1500)}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&joined)wake()});
-if(code.length===6&&ls.get('svoyak-name')&&ls.get('svoyak-last')===code)$('join').requestSubmit();
-addEventListener('pagehide',()=>joined&&ls.set('svoyak-last',code));
+if(code.length===6){const back=ls.get('svoyak-last')===code;if(back&&ls.get('svoyak-role')==='host')enter('host');else if(back&&ls.get('svoyak-name'))enter('play');else connect()}
 addEventListener('pageshow',e=>{if(e.persisted&&joined)connect()});
 }
 </script></body></html>

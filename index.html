@@ -29,7 +29,9 @@ main{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;padding:0 max(16p
 #q h2{font:600 18px/1.3 Rubik,sans-serif;color:var(--sun);margin:0}
 #qt{font:600 clamp(23px,3.2vw,40px)/1.25 Unbounded,sans-serif;margin:0;overflow-wrap:anywhere}
 #ans{font:800 clamp(24px,3.4vw,42px)/1.2 Unbounded,sans-serif;color:var(--sun);margin:0;overflow-wrap:anywhere}
-#hostd .cols{display:grid;grid-template-columns:minmax(0,240px) minmax(0,1fr);gap:22px;align-items:center;margin-bottom:18px}#hqr svg{display:block;width:100%;border-radius:14px}#hs{margin-top:14px!important;font-weight:500}#hs.no{color:var(--sun)}#lob #hostl{background:var(--red)}
+/* когда ведущий на связи, управление только у него */
+.hosted #acts,.hosted [data-adj],.hosted .bonus,.hosted [data-skip],.hosted #inter .acts,.hosted #inter [data-ok],.hosted #inter [data-no],.hosted #modb{display:none}
+#hs{margin-top:14px!important;font-weight:500}#hs.no{color:var(--sun)}#lob #hnew{background:var(--red)}
 .acts{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
 .acts button:not(.sun){background:var(--red)}
 #players{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
@@ -73,10 +75,10 @@ dialog p{margin:0}
 .tag{font-style:normal;font-weight:700;font-size:14px;background:var(--red);color:#fff;border-radius:8px;padding:3px 8px;margin-right:auto}.p .bonus{width:100%;font-size:15px;min-height:44px;background:transparent;color:inherit;border:2px solid currentColor;margin-bottom:8px}
 #order{margin:0;color:var(--sun);min-height:24px}
 .p small.off{color:#a3001b;font-weight:700}
-@media(max-width:640px){#lob .cols,#hostd .cols{grid-template-columns:minmax(0,1fr)}#qr,#hqr{max-width:240px}}
+@media(max-width:640px){#lob .cols{grid-template-columns:minmax(0,1fr)}#qr{max-width:240px}}
 </style></head><body>
 <header><h1>Свояк</h1>
-<button id="lobby" class="sun">Вход и игроки</button><button id="hostb">Окно ведущего</button><button id="modb">Модификаторы</button><button id="themes">Темы</button><button id="reset">Новая игра</button></header>
+<button id="lobby" class="sun">Вход и игроки</button><button id="modb">Модификаторы</button><button id="themes">Темы</button><button id="mine">Свои вопросы</button><button id="reset">Новая игра</button></header>
 <main>
 <div id="stage"><p id="note" aria-live="polite"></p><div id="rb"></div><div id="board"></div><section id="inter" hidden></section>
 <section id="q" hidden><h2 id="qh"></h2><p id="qt"></p><p id="ans"></p><p id="order"></p>
@@ -84,11 +86,9 @@ dialog p{margin:0}
 <section id="players" aria-label="Игроки"></section>
 </main>
 <dialog id="lob"><div class="cols"><div id="qr"></div>
-<div class="how"><h2>Сканируйте код и вписывайте имя</h2><p id="url"></p><p id="pin" aria-label="Код игры"></p><p id="seen" aria-live="polite"></p></div></div>
-<p id="nophone"><b>Телефоны не подключаются?</b> Добавьте игроков без телефона: у каждого будет своя клавиша на этом компьютере, и игра так же покажет, кто нажал первым.</p><p id="hs"></p><ul id="who"></ul><div class="acts"><button id="hostl">Окно ведущего</button><button id="addp">Добавить игрока без телефона</button><button id="go" class="sun">Начать игру</button></div>
+<div class="how"><h2 id="lt">Сканируйте код и выбирайте роль</h2><p id="url"></p><p id="pin" aria-label="Код игры"></p><p id="seen" aria-live="polite"></p></div></div>
+<p id="nophone"><b>Телефоны не подключаются?</b> Добавьте игроков без телефона: у каждого будет своя клавиша на этом компьютере, и игра так же покажет, кто нажал первым.</p><p id="hs"></p><ul id="who"></ul><div class="acts"><button id="hnew" hidden>Сменить ведущего</button><button id="addp">Добавить игрока без телефона</button><button id="go" class="sun">Начать игру</button></div>
 </dialog>
-<dialog id="hostd"><h2>Окно ведущего</h2><div class="cols"><div id="hqr"></div><div class="how"><p><b>Код только для ведущего: в этом окне видны ответы.</b></p><p>Отсканируйте его телефоном ведущего. Когда телефон подключится, код сам исчезнет с экрана.</p><p>Если код увидел кто-то из игроков, нажмите «Сменить код»: старое окно перестанет показывать ответы.</p></div></div>
-<div class="acts"><button id="hopen">Открыть на этом компьютере</button><button id="hnew">Сменить код</button><button id="hclose" class="sun">К игре</button></div></dialog>
 <dialog id="mods"><h2>Бонусы и модификаторы</h2>
 <div class="pick"><label>Кто<select id="ma"></select></label><label>Второй игрок<select id="mb"></select></label><label>Сколько очков<input id="mn" type="number" min="0" max="100000" step="50" value="100"></label></div>
 <div class="acts quick"><button data-n="50">50</button><button data-n="100">100</button><button data-n="200">200</button><button data-n="500">500</button><button data-n="1000">1000</button></div>
@@ -97,7 +97,7 @@ dialog p{margin:0}
 <dialog id="dlg"><h2>Темы</h2>
 <p style="margin-top:16px">Отметьте темы, которые будут в игре: они сами разделятся на три раунда. Научные и школьные темы можно вернуть здесь же.</p><div id="list"></div>
 <div class="acts"><button id="all">Отметить все</button><button id="none">Снять все</button><button class="sun" id="close">К игре</button></div></dialog>
-<script src="net.js?v=2"></script><script src="host.js?v=2"></script>
+<script src="net.js?v=3"></script><script src="host.js?v=3"></script>
 <script>
 {
 const FUN=`Итоги года|Эта сборная выиграла чемпионат мира по футболу 2026 года.=Испания|Эту игру ждали тринадцать лет, и 19 ноября 2026 года все внезапно «заболели».=GTA 6=GTA VI=ГТА 6=ГТА шесть=ГТА|Эта страна в 2026 году впервые победила на «Евровидении».=Болгария|А этот город принимал «Евровидение» 2026 года.=Вена|Он обошёл Месси и стал лучшим игроком чемпионата мира 2026 года.=Родри
@@ -125,9 +125,12 @@ const RAW=`Космос|На этой планете находится огро
 Мифология|Её взгляд превращал в камень.=Медуза горгона (Медуза)|Трёхголовый пёс Аида.=Цербер|Перевозчик душ через реку мёртвых.=Харон|Молот Тора.=Мьёльнир|Восьминогий конь Одина.=Слейпнир
 География|Самое глубокое озеро мира.=Байкал|Самый большой остров.=Гренландия|Пролив между Испанией и Марокко.=Гибралтарский пролив (Гибралтар)|Самый высокий водопад.=Анхель|Королевство, со всех сторон окружённое ЮАР.=Лесото`;
 const parse=(raw,k)=>raw.split('\n').map((l,i)=>{const[n,...q]=l.split('|');return{id:k+i,name:n,q:q.map(x=>x.split('='))}});
-const BASE=[...parse(FUN,'n'),...parse(RAW,'b')];
+// своя игра из редактора: index.html?my=<номер>
+const MYID=new URLSearchParams(location.search).get('my'),MY=MYID===null?null:(()=>{let l=[];try{l=JSON.parse(localStorage.getItem('svoyak-packs'))||[]}catch{}return l.find(p=>p.id===MYID)||{name:'',rounds:[[],[],[]],sup:[]}})();
+const full=x=>!!(x&&x[0]&&x[1]),MYR=MY&&MY.rounds.map(r=>r.filter(t=>t.q.some(full)));
+const BASE=MY?MYR.flat():[...parse(FUN,'n'),...parse(RAW,'b')];
 // вопросы супер-игры
-const SUPER=parse(`Рекорды|Самая короткая война в истории длилась меньше часа. С этим султанатом Британия воевала в 1896 году.=Занзибар
+const SUPER=MY?MY.sup.filter(x=>x.name&&full(x.q)):parse(`Рекорды|Самая короткая война в истории длилась меньше часа. С этим султанатом Британия воевала в 1896 году.=Занзибар
 Животные|Это национальное животное Шотландии. Вживую его никто не видел.=Единорог
 Бизнес|До видеоигр эта японская компания выпускала игральные карты.=Nintendo (Нинтендо)
 Космос|На этой планете оборот вокруг своей оси длится дольше года.=Венера
@@ -136,14 +139,14 @@ const SUPER=parse(`Рекорды|Самая короткая война в ис
 Еда|В 1893 году Верховный суд США решил, что этот плод считается овощем.=Помидор=Томат
 Изобретения|По легенде, повар придумал эту закуску в 1853 году, чтобы проучить привередливого клиента.=Чипсы=Картофельные чипсы`.replace(/(=[^\n|]*)(?=\n|$)/g,'$1|x=x|x=x|x=x|x=x'),'s').map(t=>({name:t.name,q:t.q[0]}));
 // на табло сразу все новые темы и шесть самых живых из прежних, остальные включаются в списке
-const START=BASE.filter(t=>t.id[0]==='n'||['Еда','Видеоигры','Кино','Животные','Музыка','Бренды'].includes(t.name)).map(t=>t.id);
-const $=i=>document.getElementById(i),KEY='svoyak2';
+const START=MY?BASE.map(t=>t.id):BASE.filter(t=>t.id[0]==='n'||['Еда','Видеоигры','Кино','Животные','Музыка','Бренды'].includes(t.name)).map(t=>t.id);
+const $=i=>document.getElementById(i),KEY=MY?'svoyak2-my-'+MYID:'svoyak2';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const fresh=()=>({players:[],arm:'',sel:[...START],pack:3,phase:'play',round:0,rounds:null,sup:null,seen:[],custom:[],used:{},turn:0,cur:null});
 let O=[],on={},S=fresh();
 const themes=()=>[...S.custom,...BASE],shown=()=>(S.rounds?.[S.round]||[]).map(th).filter(Boolean),th=id=>themes().find(t=>t.id===id);
-const price=i=>(i+1)*100*(S.round+1),free=t=>t.q.map((_,i)=>i).filter(i=>S.used[t.id+':'+i]===undefined);
-function sync(){ // раскладывает отмеченные темы по трём раундам поровну
+const price=i=>(i+1)*100*(S.round+1),free=t=>t.q.map((_,i)=>i).filter(i=>S.used[t.id+':'+i]===undefined&&full(t.q[i]));
+function sync(){ if(MY){S.sel=[...START];S.rounds=[0,1,2].map(k=>(MYR[k]||[]).map(t=>t.id));if(S.phase==='play'&&!S.cur&&!S.rounds[S.round].length){const k=S.rounds.findIndex((x,i)=>i>S.round&&x.length);if(k>0)S.round=k}return} // раскладывает отмеченные темы по трём раундам поровну
   S.rounds=(S.rounds||[[],[],[]]).map(r=>r.filter(id=>th(id)&&(S.sel.includes(id)||S.cur?.t===id)));
   for(const t of [...BASE,...S.custom])if(S.sel.includes(t.id)&&!S.rounds.flat().includes(t.id)){
     let b=S.round;for(let k=S.round;k<3;k++)if(S.rounds[k].length<S.rounds[b].length)b=k;S.rounds[b].push(t.id)}
@@ -168,7 +171,7 @@ function near(s,a){const w=s.split(' '),n=a.split(' ').length;if(w.length>n+3)re
 function reask(c){c.stage='ask';c.by=null;S.arm=Date.now()+'-'+Math.random().toString(36).slice(2,6);O=[]}
 function open(t,i){
   const o=th(t);if(!S.players.length)return lobby();
-  if(S.phase!=='play'||S.cur||!o||S.used[t+':'+i]!==undefined)return;
+  if(S.phase!=='play'||S.cur||!o||S.used[t+':'+i]!==undefined||!full(o.q[i]))return;
   S.cur={t,i,tried:[],stage:'ask',by:null,last:null,lucky:Math.random()<.25};reask(S.cur);note('Кто знает ответ, жмите кнопку!');save();draw();
 }
 function buzz(p){
@@ -197,6 +200,7 @@ function back(){
 
 /* ---------- раунды и супер-игра ---------- */
 const rank=()=>[...S.players].sort((a,b)=>b.s-a.s),place=p=>1+S.players.filter(x=>x.s>p.s).length;
+const nextName=()=>hasMore()?'Начать следующий раунд':SUPER.length?'К супер-игре':'Подвести итоги';
 const hasMore=()=>S.rounds.slice(S.round+1).some(r=>r.length);
 function endRound(){S.cur=null;S.phase='break';save();draw();const l=S.players.filter(p=>place(p)===1).map(p=>p.n);note(`Раунд ${S.round+1} окончен! ${l.length>1?'Впереди сразу несколько игроков: '+l.join(', '):'Лидирует '+l[0]}.`)}
 function nextRound(){
@@ -205,7 +209,7 @@ function nextRound(){
   S.phase='play';S.turn=S.players.indexOf(rank().at(-1));save();draw();note(`Раунд ${S.round+1}! Вопросы от ${price(0)} до ${price(4)}. Начинает ${S.players[S.turn].n}.`);
 }
 function startSuper(){
-  const el=S.players.filter(p=>p.s>0).map(p=>p.id);if(!el.length){S.phase='end';save();draw();return note('В плюсе никого, поэтому супер-игры не будет.')}
+  const el=S.players.filter(p=>p.s>0).map(p=>p.id);if(!SUPER.length){S.phase='end';save();draw();return note('Игра окончена! Победитель: '+rank()[0].n+'.')}if(!el.length){S.phase='end';save();draw();return note('В плюсе никого, поэтому супер-игры не будет.')}
   let pool=SUPER.filter(x=>!S.seen.includes(x.name));if(!pool.length){S.seen=[];pool=SUPER.filter(x=>x.name!==S.sup?.name)}
   const x=pick1(pool);S.seen.push(x.name);S.phase='super';S.sup={name:x.name,q:x.q,el,step:'bet',bets:{},ans:{},ok:{},end:0};
   save();draw();note(`Супер-игра! Тема: ${x.name}. Делайте ставки. Верный ответ прибавит вашу ставку, ошибка её заберёт.`);
@@ -241,7 +245,7 @@ function drawInter(){
   const k=S.phase+(u?.step||'');if(box.dataset.k===k&&box.contains(document.activeElement)&&document.activeElement.tagName==='INPUT')return;box.dataset.k=k;
   const table=()=>'<ol>'+rank().map(p=>`<li class="${place(p)===1?'top':''}"><strong>${place(p)}</strong><b>${esc(p.n)}</b><strong>${p.s}</strong></li>`).join('')+'</ol>';
   const btn=(a,t,c='sun')=>`<button data-x="${a}" class="${c}">${t}</button>`;
-  if(S.phase==='break')box.innerHTML=`<h2>Раунд ${S.round+1} окончен</h2>${table()}<div class="acts">${btn('next',hasMore()?'Начать следующий раунд':'К супер-игре')}</div>`;
+  if(S.phase==='break')box.innerHTML=`<h2>Раунд ${S.round+1} окончен</h2>${table()}<div class="acts">${btn('next',nextName())}</div>`;
   else if(S.phase==='end')box.innerHTML=`<h2>Итоги игры</h2>${table()}<div class="acts">${btn('new','Новая игра')}</div>`;
   else{
     const rows=(done,type)=>'<ol>'+u.el.map(id=>S.players.find(p=>p.id===id)).filter(Boolean).map(p=>`<li><b>${esc(p.n)}</b>${done[p.id]!==undefined?'<span>Готово</span>':on[p.id]?`<span>${type==='bet'?'Выбирает ставку':'Пишет ответ'}</span>`:`<form data-id="${p.id}"><input id="si${p.id}" ${type==='bet'?`type="number" min="0" max="${p.s}" placeholder="0–${p.s}"`:'placeholder="Ответ" autocomplete="off"'} aria-label="${type==='bet'?'Ставка':'Ответ'}: ${esc(p.n)}"><button>Принять</button></form>`}</li>`).join('')+'</ol>';
@@ -273,16 +277,20 @@ function openMods(i=0){
 }
 function drawMods(card){$('ml').innerHTML=Object.entries(MODS).map(([k,m])=>`<button data-m="${k}" class="${k===card?'drawn':''}" ${m[3]&&S.players.length<2?'disabled':''}><b>${m[0]}</b><span>${m[1]}</span></button>`).join('');$('mundo').disabled=!S.undo}
 function drawCard(){const two=S.players.length>1,k=pick1(['plus','x2','shield','flip','rain',...(two?['steal','steal','gift','swap','robin','tax']:[])]),a=+$('ma').value;if(two)$('mb').value=pick1(S.players.map((_,i)=>i).filter(i=>i!==a));drawMods(k);$('mres').textContent=`Выпала карта «${MODS[k][0]}». Нажмите на неё, чтобы сыграть.`}
+function playMod(k,i,j,n){
+  const m=MODS[k],a=S.players[i],b=S.players[j];if(!a||m[3]&&(!b||a===b))return{line:'Выберите двух разных игроков.'};
+  const was=S.players.map(p=>[p.id,p.s,!!p.x2,!!p.shield]),line=m[2](a,b,n);if(!line)return{line:'Сейчас эта карта ничего не изменит.'};
+  S.undo=was;return{ok:1,line};
+}
+function undoMod(){for(const[id,s,x2,shield]of S.undo||[]){const p=S.players.find(p=>p.id===id);if(p)Object.assign(p,{s,x2,shield})}S.undo=null}
 function applyMod(k){
-  const m=MODS[k],i=+$('ma').value,j=+$('mb').value,a=S.players[i],b=S.players[j],n=Math.max(0,Math.min(100000,Math.round(+$('mn').value||0)));
-  if(m[3]&&a===b)return $('mres').textContent='Выберите двух разных игроков.';
-  const was=S.players.map(p=>[p.id,p.s,!!p.x2,!!p.shield]),line=m[2](a,b,n);if(!line)return $('mres').textContent='Сейчас эта карта ничего не изменит.';
-  S.undo=was;after(line,i,j);
+  const i=+$('ma').value,j=+$('mb').value,r=playMod(k,i,j,Math.max(0,Math.min(100000,Math.round(+$('mn').value||0))));
+  if(r.ok)after(r.line,i,j);else $('mres').textContent=r.line;
 }
 function after(line,i,j){save();draw();openMods(i);$('mb').value=j;$('mres').textContent=line;note(line)}
 $('ml').onclick=e=>{const b=e.target.closest('[data-m]');if(b)applyMod(b.dataset.m)};
 $('mrand').onclick=drawCard;$('mclose').onclick=()=>$('mods').close();$('modb').onclick=()=>openMods(S.cur?.last?.p??S.turn);
-$('mundo').onclick=()=>{for(const[id,s,x2,shield]of S.undo||[]){const p=S.players.find(p=>p.id===id);if(p)Object.assign(p,{s,x2,shield})}S.undo=null;after('Отменил. Счёт как раньше.',+$('ma').value,+$('mb').value)};
+$('mundo').onclick=()=>{undoMod();after('Отменил. Счёт как раньше.',+$('ma').value,+$('mb').value)};
 document.querySelector('.quick').onclick=e=>{if(e.target.dataset.n)$('mn').value=e.target.dataset.n};
 
 /* ---------- отрисовка ---------- */
@@ -295,8 +303,8 @@ function actions(){ // что можно сделать с открытым во
 function draw(){
   sync();push();pushHost();drawInter();
   const c=S.cur,play=S.phase==='play';$('board').hidden=!!c||!play;$('rb').hidden=!play;
-  $('rb').innerHTML=`<b>Раунд ${S.round+1} из 3</b><span>Вопросы от ${price(0)} до ${price(4)}</span>${c?'':`<button data-skip>${skip?'Точно завершить?':'Завершить раунд'}</button>`}`;$('q').hidden=!c;
-  $('board').innerHTML=shown().map(t=>`<div class="row"><b>${esc(t.name)}</b>${t.q.map((_,i)=>{const u=S.used[t.id+':'+i];return`<button data-t="${t.id}" data-i="${i}" ${u===undefined?'':'disabled'} aria-label="${esc(t.name)} за ${price(i)}">${u===undefined?price(i):''}</button>`}).join('')}</div>`).join('')||'<p style="padding:20px">В этом раунде нет тем. Откройте «Темы» и отметьте хотя бы одну.</p>';
+  $('rb').innerHTML=`<b>Раунд ${S.round+1} из ${S.rounds.findLastIndex(r=>r.length)+1||1}</b><span>Вопросы от ${price(0)} до ${price(4)}</span>${c?'':`<button data-skip>${skip?'Точно завершить?':'Завершить раунд'}</button>`}`;$('q').hidden=!c;
+  $('board').innerHTML=shown().map(t=>`<div class="row"><b>${esc(t.name)}</b>${t.q.map((_,i)=>{const u=full(t.q[i])?S.used[t.id+':'+i]:-1;return`<button data-t="${t.id}" data-i="${i}" ${u===undefined?'':'disabled'} aria-label="${esc(t.name)} за ${price(i)}">${u===undefined?price(i):''}</button>`}).join('')}</div>`).join('')||`<p style="padding:20px">${MY?'Здесь пока нет готовых вопросов. Добавьте их в редакторе.':'В этом раунде нет тем. Откройте «Темы» и отметьте хотя бы одну.'}</p>`;
   if(c){
     $('qh').textContent=`${th(c.t).name} за ${val()}`;$('qt').textContent=Q()[0];
     const open=c.stage==='done'&&c.open;$('ans').hidden=!open;$('ans').textContent=open?Q()[1]:'';
@@ -306,7 +314,7 @@ function draw(){
   if(!$('players').contains(document.activeElement)||document.activeElement.tagName!=='INPUT')
   $('players').innerHTML=S.players.map((p,i)=>`<div class="p ${!c&&play&&S.turn===i||c?.by===i&&c.stage==='listen'?'turn':''}"><div><input id="pn${i}" data-p="${i}" value="${esc(p.n)}" maxlength="18" aria-label="Имя игрока ${i+1}">${!c&&S.phase!=='super'?`<button class="s" data-del="${i}" aria-label="Убрать игрока ${esc(p.n)}">×</button>`:''}</div>
 <div><strong>${p.s}</strong>${p.x2?'<em class="tag">×2</em>':''}${p.shield?'<em class="tag">Щит</em>':''}<button class="s" data-adj="${i}" data-d="-100" aria-label="Минус 100">−</button><button class="s" data-adj="${i}" data-d="100" aria-label="Плюс 100">+</button></div>
-<button class="bonus" data-mod="${i}">Бонусы</button>${c?`<button class="buzz ${c.by===i&&c.stage==='listen'?'live':''}" data-b="${i}" ${c.stage!=='ask'||c.tried.includes(i)?'disabled':''}>${c.by===i&&c.stage==='listen'?'Отвечает':c.tried.includes(i)?'Уже ответил(а)':`Отвечает (клавиша ${i+1})`}</button>`:p.id[0]==='p'&&!on[p.id]?'<small class="off">Телефон не на связи</small>':play&&S.turn===i?'<small>Выбирает вопрос</small>':p.id[0]==='p'?'<small>С телефона</small>':`<small>Клавиша ${i+1}</small>`}</div>`).join('');
+<button class="bonus" data-mod="${i}">Бонусы</button>${c?`<button class="buzz ${c.by===i&&c.stage==='listen'?'live':''}" data-b="${i}" ${c.stage!=='ask'||c.tried.includes(i)?'disabled':''}>${c.by===i&&c.stage==='listen'?'Отвечает':c.tried.includes(i)?'Уже ответил(а)':i<9?`Отвечает (клавиша ${i+1})`:'Отвечает'}</button>`:p.id[0]==='p'&&!on[p.id]?'<small class="off">Телефон не на связи</small>':play&&S.turn===i?'<small>Выбирает вопрос</small>':p.id[0]==='p'?'<small>С телефона</small>':`<small>${i<9?'Клавиша '+(i+1):'Без телефона'}</small>`}</div>`).join('');
 }
 function drawList(){$('list').innerHTML=themes().map(t=>`<div><label><input type="checkbox" data-t="${t.id}" ${S.sel.includes(t.id)?'checked':''}><span>${esc(t.name)}</span></label>${t.id[0]==='c'&&S.cur?.t!==t.id?`<button data-rm="${t.id}" aria-label="Удалить тему ${esc(t.name)}">×</button>`:''}</div>`).join('')}
 
@@ -325,17 +333,19 @@ const local=i=>{const p=S.players[i];if(p&&S.cur?.stage==='ask')post('buzz',{id:
 $('players').onclick=e=>{const d=e.target.dataset;if(d.b)local(+d.b);else if(d.mod)openMods(+d.mod);else if(d.adj){S.players[d.adj].s+=+d.d;save();draw()}else if(d.del){const i=+d.del;post('kick',{id:S.players[i].id});S.players.splice(i,1);S.turn=S.turn>i?S.turn-1:Math.max(0,Math.min(S.turn,S.players.length-1));save();draw()}};
 $('players').oninput=e=>{const i=e.target.dataset.p;if(i!==undefined){S.players[i].n=e.target.value.trim()||'Игрок '+(+i+1);save()}};
 $('players').addEventListener('focusout',()=>setTimeout(draw));
-$('addp').onclick=()=>{if(S.players.length>=12)return;S.players.push({id:'k'+Math.random().toString(36).slice(2,10),n:'Игрок '+(S.players.length+1),s:0});save();draw();drawWho()};
+$('addp').onclick=()=>{S.players.push({id:'k'+Math.random().toString(36).slice(2,10),n:'Игрок '+(S.players.length+1),s:0});save();draw();drawWho()};
 $('lobby').onclick=()=>lobby();
 $('go').onclick=()=>$('lob').close();$('lob').addEventListener('close',()=>{draw();if(S.players.length&&!S.cur&&S.phase==='play')note(`Раунд ${S.round+1}. ${S.players[S.turn].n}, выбирайте тему и стоимость.`)});
 $('who').onclick=e=>{const id=e.target.dataset.id;if(!id)return;const i=S.players.findIndex(p=>p.id===id);if(i<0||S.cur||S.phase==='super')return;post('kick',{id});S.players.splice(i,1);if(S.turn>=i&&S.turn)S.turn--;save();draw();drawWho()};
 let sure=0;$('reset').onclick=()=>{if(!sure){$('reset').textContent='Сбросить счёт? Нажмите ещё раз';sure=setTimeout(()=>{sure=0;$('reset').textContent='Новая игра'},4000);return}clearTimeout(sure);sure=0;$('reset').textContent='Новая игра';newGame()};
+$('themes').hidden=!!MY;$('mine').textContent=MY?'Редактор вопросов':'Свои вопросы';$('mine').onclick=()=>location.href='my.html'+(MY?'?id='+encodeURIComponent(MYID):'');
+if(MY)$('lt').textContent=(MY.name||'Своя игра')+': сканируйте код';
 $('themes').onclick=()=>{drawList();$('dlg').showModal()};
 $('close').onclick=()=>$('dlg').close();$('dlg').addEventListener('close',draw);
 $('all').onclick=()=>{S.sel=themes().map(t=>t.id);save();drawList()};$('none').onclick=()=>{S.sel=[];save();drawList()};
 $('list').onchange=e=>{const t=e.target.dataset.t;S.sel=e.target.checked?[...S.sel,t]:S.sel.filter(x=>x!==t);save()};
 $('list').onclick=e=>{const r=e.target.dataset.rm;if(r){S.custom=S.custom.filter(t=>t.id!==r);S.sel=S.sel.filter(x=>x!==r);save();drawList()}};
-addEventListener('keydown',e=>{if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||$('dlg').open||$('lob').open||$('mods').open||$('hostd').open)return;
+addEventListener('keydown',e=>{if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||$('dlg').open||$('lob').open||$('mods').open)return;
   if(/^[1-9]$/.test(e.key))local(e.key-1)});
 
 /* ---------- запуск ---------- */
@@ -352,10 +362,10 @@ function push(){
 let hsent='';
 function pushHost(){
   const c=S.cur,u=S.sup,sup=S.phase==='super',nm=id=>S.players.find(p=>p.id===id)?.n||'?';
-  const h={key:[S.phase,S.round,S.arm,c?.stage,c?.by,sup?u.name+u.step:''].join('|'),note:$('note').textContent,players:S.players.map(p=>({n:p.n,s:p.s})),stage:c?c.stage:S.phase,head:'',q:'',a:'',by:c?.stage==='listen'?S.players[c.by].n:'',acts:[]};
+  const h={key:[S.phase,S.round,S.arm,c?.stage,c?.by,sup?u.name+u.step:''].join('|'),note:$('note').textContent,lobby:$('lob').open,mods:Object.entries(MODS).map(([k,m])=>[k,m[0],m[1],m[3]?1:0]),undo:!!S.undo,players:S.players.map(p=>({id:p.id,n:p.n,s:p.s,x2:!!p.x2,sh:!!p.shield})),stage:c?c.stage:S.phase,head:'',q:'',a:'',by:c?.stage==='listen'?S.players[c.by].n:'',acts:[]};
   if(c){h.head=`${th(c.t).name} за ${val()}`;h.q=Q()[0];h.a=Q()[1];h.open=!!c.open;h.acts=actions().filter(x=>x[0]!=='card')}
-  else if(S.phase==='play')h.head=S.players.length?`Раунд ${S.round+1}. Выбирает ${S.players[S.turn].n}`:'Ждём игроков';
-  else if(S.phase==='break'){h.head=`Раунд ${S.round+1} окончен`;h.acts=[['next',hasMore()?'Начать следующий раунд':'К супер-игре']]}
+  else if(S.phase==='play'){h.head=S.players.length?`Раунд ${S.round+1}. Выбирает ${S.players[S.turn].n}`:'Ждём игроков';h.board=shown().map(t=>({id:t.id,n:t.name,p:t.q.map((_,i)=>free(t).includes(i)?price(i):0)}))}
+  else if(S.phase==='break'){h.head=`Раунд ${S.round+1} окончен`;h.acts=[['next',nextName()]]}
   else if(S.phase==='end')h.head='Игра окончена';
   else{h.head='Супер-игра: '+u.name;h.q=u.q[0];h.a=u.q[1];h.open=!!u.open;h.hide=u.step==='bet';
     h.rows=u.el.map(id=>({id,n:nm(id),bet:u.bets[id],ans:u.ans[id],ok:!!u.ok[id]}));h.judge=u.step==='judge';
@@ -364,19 +374,24 @@ function pushHost(){
 }
 let hkey='',hosts=0;
 function hostAct(m){
+  const at=id=>S.players.findIndex(p=>p.id===id),num=x=>Math.max(-100000,Math.min(100000,Math.round(+x||0)));
+  if(m.a==='start'){if(S.players.length)$('lob').close();return}
+  if(m.a==='pts'){const p=S.players[at(m.who)];if(p){p.s+=num(m.d);save();draw();note(`${p.n}: ${m.d>0?'плюс':'минус'} ${Math.abs(num(m.d))}.`)}return}
+  if(m.a==='mod'){if(S.phase==='super'||!MODS[m.m])return;const r=playMod(m.m,at(m.who),at(m.two),Math.abs(num(m.d)));if(r.ok){save();draw()}note(r.line);return}
+  if(m.a==='undo'){undoMod();save();draw();return note('Отменил. Счёт как раньше.')}
+  if(m.a==='new')return newGame();
   if(m.key!==hkey)return;if(m.a==='judge')return judge(m.who,!!m.ok);
+  if(m.a==='open'){if($('lob').open)$('lob').close();return open(String(m.th),+m.cell)}
+  if(m.a==='end'){if(S.phase==='play'&&!S.cur&&S.players.length)endRound();return}
   if(S.cur)actions().some(x=>x[0]===m.a)&&RUN[m.a]();else if(['next','sq','other','close','fin','show'].includes(m.a)&&S.phase!=='play'&&S.phase!=='end')XRUN[m.a]();
 }
-function drawHost(){const n=hosts;$('hostb').textContent=n?'Ведущий на связи':'Окно ведущего';$('hs').className=n?'':'no';$('hs').textContent=n?'Окно ведущего подключено.':'Ведущий ещё не подключён. Нажмите «Окно ведущего», чтобы видеть ответы.'}
-function hostDlg(){const u=Net.hostUrl();$('hqr').innerHTML=qrSvg(u);if(!$('hostd').open)$('hostd').showModal()}
-$('hostb').onclick=$('hostl').onclick=hostDlg;$('hclose').onclick=()=>$('hostd').close();
-$('hnew').onclick=()=>{Net.hostReset();hosts=0;drawHost();hostDlg()};
-$('hopen').onclick=()=>{open_(Net.hostUrl());$('hostd').close()};
-const open_=u=>window.open(u,'svoyak-host','width=460,height=780');
+let taken=false;
+function drawHost(){document.body.classList.toggle('hosted',hosts>0);$('hnew').hidden=!taken;$('hs').className=hosts?'':'no';$('hs').textContent=hosts?'Ведущий на связи.':taken?'Ведущий выбран, но сейчас не на связи.':'Ведущего пока нет. Один из вас выбирает на телефоне «Я ведущий».'}
+$('hnew').onclick=()=>Net.hostReset();
 function drawWho(){$('who').innerHTML=S.players.map(p=>`<li><span>${esc(p.n)}</span>${p.id[0]!=='p'?'<small>без телефона</small>':on[p.id]?'':'<small>не на связи</small>'}${S.cur||S.phase==='super'?'':`<button data-id="${p.id}" aria-label="Убрать игрока ${esc(p.n)}">×</button>`}</li>`).join('')||'<li class="none">Ждём игроков…</li>';$('go').disabled=!S.players.length;$('go').textContent=S.cur||S.phase!=='play'||S.round||Object.keys(S.used).length?'Продолжить игру':'Начать игру'}
 setInterval(()=>$('lob').open&&info(),6000);
 async function lobby(){
-  drawWho();if(!$('lob').open)$('lob').showModal();push();info();
+  drawWho();if(!$('lob').open)$('lob').showModal();push();pushHost();info();
 }
 function info(){
   const r=Net.info();if($('qr').dataset.u!==r.url){$('qr').dataset.u=r.url;$('qr').innerHTML=r.qr}
@@ -388,10 +403,11 @@ function events(){
     if(m.t==='bye'){document.body.innerHTML='<p style="padding:40px;font-size:22px">Табло открыто в другой вкладке. Эту можно закрыть.</p>';return}
     if(m.t==='roster'){on={};for(const p of m.list){on[p.id]=p.on;let x=S.players.find(y=>y.id===p.id);if(!x&&(x=S.players.find(y=>y.id[0]==='p'&&!m.list.some(z=>z.id===y.id)&&y.n.toLowerCase()===p.n.toLowerCase())))x.id=p.id;x?x.n=p.n:S.players.push({id:p.id,n:p.n,s:0})}save();draw();if($('lob').open)drawWho()}
     if(m.t==='buzz'&&m.seq===S.arm){O=m.order;const i=S.players.findIndex(p=>p.id===O[0].id);if(S.cur?.stage==='ask')buzz(i);else draw()}
-    if(m.t==='hosts'){if(m.n>hosts&&$('hostd').open)$('hostd').close();hosts=m.n;drawHost()}
+    if(m.t==='hosts'){hosts=m.n;taken=m.taken;drawHost()}
+    if(m.t==='gone'){const i=S.players.findIndex(p=>p.id===m.id);if(i>=0&&!S.cur&&S.phase!=='super'){S.players.splice(i,1);S.turn=Math.max(0,S.turn>i?S.turn-1:Math.min(S.turn,S.players.length-1));save();draw();drawWho()}}
     if(m.t==='act')hostAct(m);
     if(m.t==='link')info();
-    if(m.t==='seen')seenAt=Date.now(),$('seen').textContent='Телефон дошёл до игры. Впишите на нём имя.';
+    if(m.t==='seen')seenAt=Date.now(),$('seen').textContent='Телефон дошёл до игры.';
     if(m.t==='super')takeSuper(m.id,m.step,m.v);
   });
 }
@@ -399,6 +415,6 @@ let x=null;try{x=JSON.parse(localStorage.getItem(KEY))}catch{}
 if(x?.players){S={...fresh(),...x};if(x.pack!==3){Object.assign(S,{pack:3,sel:[...START,...S.custom.map(t=>t.id)],used:{},cur:null,turn:0,phase:'play',round:0,rounds:null,sup:null});S.players.forEach(p=>p.s=0)}}
 if(S.cur){if(!th(S.cur.t)||!S.players.length)S.cur=null;else if(S.cur.stage!=='done')reask(S.cur)}
 S.turn=Math.min(S.turn,Math.max(0,S.players.length-1));
-note('Подключите ведущего и игроков, и начнём!');drawHost();drawWho();$('lob').showModal();draw();lobby();events();
+note('Сканируйте код, выбирайте роль, и начнём!');drawHost();drawWho();$('lob').showModal();draw();lobby();events();
 }
 </script></body></html>

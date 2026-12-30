@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#2b030b"><meta name="robots" content="noindex">
-<title>Свояк: окно ведущего</title>
+<title>Свояк: пульт ведущего</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&family=Unbounded:wght@600;800&display=swap">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}[hidden]{display:none!important}
@@ -16,37 +16,61 @@ button{min-height:56px;border:0;border-radius:14px;padding:8px 14px;font:inherit
 button.yes,button.no{grid-column:auto;min-height:84px;font-size:20px;font-weight:700}button.yes{background:#fff;color:#1d6b2d}button.no{background:#4d0716;border:2px solid #d58a97}button.main{background:#ffd43b;color:#2b030b;font-weight:700}
 ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}#rows li{background:#4d0716;border-radius:14px;padding:12px 14px;display:grid;grid-template-columns:1fr 1fr;gap:8px}#rows li p{grid-column:1/-1}#rows button{grid-column:auto;min-height:48px;background:#2b030b;color:#ffd9d6}#rows .sel{background:#ffd43b;color:#2b030b;font-weight:700}
 #pl{margin-top:auto;display:flex;flex-wrap:wrap;gap:6px;padding-top:10px}#pl li{background:#4d0716;border-radius:10px;padding:4px 12px}#pl b{color:#ffd43b}
-#st{color:#ffd43b;min-height:24px}
+#st{color:#ffd43b;min-height:24px}#nt{color:#ffd9d6}
+input,select{width:100%;min-height:48px;font:inherit;font-size:17px;color:#fff;background:#4d0716;border:2px solid #a8475a;border-radius:12px;padding:6px 10px}
+#bd{display:grid;gap:12px}#bd p{font-weight:500;margin-bottom:6px}#bd div div{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}#bd button{grid-column:auto;min-height:48px;padding:0;color:#ffd43b;font-weight:700}#bd button:disabled{background:#4d0716;opacity:.4}
+section{background:#3a0510;border-radius:16px;padding:14px;display:grid;gap:10px}section h2{margin:0;font-size:18px}
+#step{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}#step button{grid-column:auto;min-height:44px;padding:0;background:#4d0716}#step button.sel{background:#ffd43b;color:#2b030b;font-weight:700}
+#pl{margin:0;padding:0;display:grid;gap:6px}#pl li{padding:6px 6px 6px 14px;display:grid;grid-template-columns:minmax(0,1fr) auto 52px 52px;gap:6px;align-items:center;border-radius:12px}#pl span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#pl b{padding-right:6px}#pl button{grid-column:auto;min-height:48px;padding:0;font-size:24px}
+details{background:#3a0510;border-radius:16px;padding:0 14px}summary{min-height:52px;display:flex;align-items:center;font-weight:500;cursor:pointer}#md{display:grid;gap:8px;padding-bottom:14px}#md label{font-size:15px}#ml{display:grid;gap:8px}#ml button{text-align:left;font-weight:400;font-size:15px}#ml b{display:block;font-size:17px}
+#foot{display:flex;gap:8px;margin-top:auto}#foot button{flex:1;background:#4d0716;min-height:48px;font-size:16px}
 </style></head><body><main>
 <p id="st" aria-live="polite">Подключаюсь к табло…</p>
-<p id="hd"></p><p id="q"></p>
+<p id="nt" aria-live="polite"></p><p id="hd"></p><p id="q"></p>
 <div id="box" hidden><small id="al"></small><p id="a"></p></div>
 <p id="by" aria-live="polite" hidden></p>
-<ul id="rows"></ul><div id="acts"></div><ul id="pl" aria-label="Счёт"></ul>
-</main><script src="net.js?v=2"></script><script>
+<ul id="rows"></ul><div id="acts"></div><div id="bd"></div>
+<section id="sc" hidden><h2>Баллы</h2><div id="step" aria-label="Сколько баллов"><button data-n="50">50</button><button data-n="100" class="sel">100</button><button data-n="200">200</button><button data-n="500">500</button></div><ul id="pl"></ul></section>
+<details id="mdb" hidden><summary>Модификаторы</summary><div id="md"><label>Кто<select id="ma"></select></label><label>Второй игрок<select id="mb"></select></label><label>Сколько баллов<input id="mn" type="number" inputmode="numeric" min="0" step="50" value="100"></label><button id="mu">Отменить последний</button><div id="ml"></div></div></details>
+<div id="foot"><button id="end">Завершить раунд</button><button id="new">Новая игра</button><button id="free">Отдать роль</button></div>
+</main><script src="net.js?v=3"></script><script>
 {
-const $=i=>document.getElementById(i),key=(new URLSearchParams(location.search).get('h')||'').replace(/\D/g,''),id=rnd(6);
-let room=null,H=null,last=0,wait='',lock=null;
+const $=i=>document.getElementById(i),ls={get:k=>{try{return localStorage.getItem(k)||''}catch{return''}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch{}}},code=(new URLSearchParams(location.search).get('k')||'').replace(/\D/g,''),key=ls.get('svoyak-hk'),id=rnd(6);
+let room=null,H=null,last=0,wait='',lock=null,step=100,sure='',over=false;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 function connect(){room?.close();room=new Room('host'+key,'p',got,()=>{room.send({t:'hello',id});status()})}
-function got(d){last=Date.now();if(d.t==='host'){if(d.v<H?.v&&H.v-d.v<60000)return;H=d;draw()}if(d.t==='did'&&d.n===wait){wait='';draw()}status()}
+function leave(t){over=true;room.close();ls.set('svoyak-last','');ls.set('svoyak-role','');ls.set('svoyak-hk','');document.querySelector('main').innerHTML=`<p style="margin-top:30vh;text-align:center;font-size:21px">${t}</p><button class="main" id="bk">Выбрать роль</button>`;$('bk').onclick=()=>location.replace('p.html?k='+code)}
+function got(d){if(over)return;last=Date.now();if(d.t==='gone')return leave('Роль ведущего освобождена.');if(d.t==='host'){if(d.v<H?.v&&H.v-d.v<60000)return;H=d;draw()}if(d.t==='did'&&d.n===wait){wait='';draw()}status()}
 // нажатие повторяется, пока табло не подтвердит; номер не даёт засчитать его дважды
 function act(m){if(wait||!H)return;const n=wait=rnd(6),msg={...m,t:'act',id,n,key:H.key};draw();let k=0;const go=()=>{if(wait!==n)return;if(++k>8){wait='';draw();$('st').textContent='Табло не ответило. Нажмите ещё раз.';return}room.send(msg);setTimeout(go,700)};go()}
-function status(){$('st').textContent=!room.count()?'Нет связи, подключаюсь…':!last?'Жду табло. Проверьте, что оно открыто.':Date.now()-last>14000?'Табло не отвечает. Если код сменили, отсканируйте новый.':''}
+function status(){if(over)return;$('st').textContent=!room.count()?'Нет связи, подключаюсь…':!last?'Жду табло. Проверьте, что оно открыто.':Date.now()-last>14000?'Табло не отвечает. Проверьте, что оно открыто.':''}
 function draw(){
   $('hd').textContent=H.head;$('q').textContent=H.q;$('box').hidden=!H.a;$('a').textContent=H.a;$('al').textContent=H.open?'Ответ, его видят все':H.hide?'Ответ. Вопрос игроки ещё не видят':'Ответ, виден только вам';
   $('by').hidden=!H.by;$('by').textContent=H.by?'Отвечает '+H.by:'';const dis=wait?'disabled':'';
   $('rows').innerHTML=(H.rows||[]).map(r=>`<li><p><b>${esc(r.n)}</b>: ${r.bet===undefined?'выбирает ставку':'ставка '+r.bet}${H.hide?'':', '+(r.ans?'«'+esc(r.ans)+'»':H.judge?'нет ответа':'пишет ответ')}</p>${H.judge?`<button data-j="${esc(r.id)}" data-ok="1" class="${r.ok?'sel':''}" aria-pressed="${r.ok}" ${dis}>Засчитать</button><button data-j="${esc(r.id)}" class="${r.ok?'':'sel'}" aria-pressed="${!r.ok}" ${dis}>Не засчитать</button>`:''}</li>`).join('');
   $('acts').innerHTML=H.acts.map(([a,l])=>`<button data-a="${a}" class="${/^(yes|no)$/.test(a)?a:/^(next|sq|close|fin)$/.test(a)?'main':''}" ${dis}>${esc(l)}</button>`).join('');
-  $('pl').innerHTML=H.players.map(p=>`<li>${esc(p.n)} <b>${p.s}</b></li>`).join('');
+  if(H.lobby)$('acts').innerHTML=`<button data-a="start" class="main" ${dis||!H.players.length?'disabled':''}>Начать игру</button>`;
+  const bd=!H.lobby&&H.board||[];$('bd').innerHTML=bd.map(t=>`<div><p>${esc(t.n)}</p><div>${t.p.map((v,i)=>`<button data-t="${esc(t.id)}" data-i="${i}" ${v&&!wait?'':'disabled'} aria-label="${esc(t.n)} за ${v}">${v||''}</button>`).join('')}</div></div>`).join('');
+  $('sc').hidden=!H.players.length;$('mdb').hidden=!H.players.length||H.stage==='super';
+  $('pl').innerHTML=H.players.map(p=>`<li><span>${esc(p.n)}${p.x2?' ×2':''}${p.sh?' (щит)':''}</span><b>${p.s}</b><button data-p="${esc(p.id)}" data-d="-1" aria-label="${esc(p.n)}: минус" ${dis}>−</button><button data-p="${esc(p.id)}" data-d="1" aria-label="${esc(p.n)}: плюс" ${dis}>+</button></li>`).join('');
+  const k=H.players.map(p=>p.id+p.n).join();if($('ma').dataset.k!==k){$('ma').dataset.k=k;for(const x of['ma','mb']){const v=$(x).value;$(x).innerHTML=H.players.map(p=>`<option value="${esc(p.id)}">${esc(p.n)}</option>`).join('');if(H.players.some(p=>p.id===v))$(x).value=v;else if(x==='mb'&&H.players[1])$(x).selectedIndex=1}}
+  if(!$('ml').children.length)$('ml').innerHTML=H.mods.map(m=>`<button data-m="${m[0]}"><b>${esc(m[1])}</b>${esc(m[2])}</button>`).join('');for(const b of $('ml').children)b.disabled=!!wait;$('mu').disabled=!!wait||!H.undo;
+  $('end').hidden=!(H.board&&!H.lobby);$('nt').textContent=H.note;
 }
 $('acts').onclick=e=>{const a=e.target.dataset.a;if(a)act({a})};
 $('rows').onclick=e=>{const d=e.target.dataset;if(d.j)act({a:'judge',who:d.j,ok:!!d.ok})};
+$('bd').onclick=e=>{const d=e.target.dataset;if(d.t)act({a:'open',th:d.t,cell:+d.i})};
+$('step').onclick=e=>{const n=+e.target.dataset.n;if(!n)return;step=n;for(const b of $('step').children)b.classList.toggle('sel',b===e.target)};
+$('pl').onclick=e=>{const d=e.target.dataset;if(d.p)act({a:'pts',who:d.p,d:+d.d*step})};
+$('ml').onclick=e=>{const b=e.target.closest('[data-m]');if(b)act({a:'mod',m:b.dataset.m,who:$('ma').value,two:$('mb').value,d:$('mn').value});scrollTo({top:0,behavior:'smooth'})};$('mu').onclick=()=>act({a:'undo'});
+// необратимое просит второго нажатия
+const twice=(i,f)=>{const b=$(i),t=b.textContent;b.onclick=()=>{if(sure===i){sure='';b.textContent=t;return f()}sure=i;b.textContent='Точно?';setTimeout(()=>{b.textContent=t;if(sure===i)sure=''},3500)}};
+twice('end',()=>act({a:'end'}));twice('new',()=>act({a:'new'}));twice('free',()=>{room.send({t:'free',id});setTimeout(()=>over||leave('Вы больше не ведущий.'),2500)});
 async function awake(){try{if(!document.hidden)lock=await navigator.wakeLock?.request('screen')}catch{}}
-if(key.length!==12)$('st').textContent='Откройте это окно по коду с табло: кнопка «Окно ведущего».';
+if(key.length!==12)location.replace('p.html?k='+code);
 else{
-  connect();awake();setInterval(()=>{room.send({t:last&&Date.now()-last<9000?'hb':'hello',id});status()},4000);
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)return;awake();const t=Date.now();room.send({t:'hello',id});setTimeout(()=>{if(last<t)connect()},1500)});
+  connect();awake();setInterval(()=>{if(over)return;room.send({t:last&&Date.now()-last<9000?'hb':'hello',id});status()},4000);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden||over)return;awake();const t=Date.now();room.send({t:'hello',id});setTimeout(()=>{if(last<t)connect()},1500)});
 }
 }
 </script></body></html>

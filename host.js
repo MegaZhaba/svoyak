@@ -22,7 +22,7 @@ function qrMatrix(text){
 function qrSvg(t){const m=qrMatrix(t),w=m.length+8;return`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${w}" shape-rendering="crispEdges"><path fill="#fff" d="M0 0h${w}v${w}H0z"/><path d="${m.map((r,y)=>r.map((v,x)=>v?`M${x+4} ${y+4}h1v1h-1z`:'').join('')).join('')}"/></svg>`}
 
 const Net=(()=>{
-  const LATE=3000,WINDOW=450,MAX=30;let onhost=()=>{},room,st={stage:'lobby',seq:'',players:[],blocked:[]},presses=[],decided=null,waiting=null,phones=new Map(),last='';
+  const LATE=3000,WINDOW=450;let onhost=()=>{},room,st={stage:'lobby',seq:'',players:[],blocked:[]},presses=[],decided=null,waiting=null,phones=new Map(),last='';
   let pin='';try{pin=localStorage.getItem('svoyak-pin')||''}catch{}
   if(!/^\d{6}$/.test(pin)){pin=String(100000+crypto.getRandomValues(new Uint32Array(1))[0]%900000);try{localStorage.setItem('svoyak-pin',pin)}catch{}}
   const tabs='BroadcastChannel'in self?new BroadcastChannel('svoyak-board'):null,me=rnd(4);
@@ -32,7 +32,9 @@ const Net=(()=>{
   // на телефоны уходит вопрос, но не ответ и не чужие ставки
   function pub(){const u=st.sup;return{t:'state',v:ver(),stage:st.stage,seq:st.seq,head:st.head||'',q:st.q||'',order:order(),by:st.by,players:st.players.map(p=>({id:p.id,n:p.n,s:p.s})),blocked:st.blocked,round:st.round,
     sup:u?{step:u.step,name:u.name,q:u.q||'',el:u.el,bet:u.el.filter(i=>st.priv?.[i]?.bet!==undefined),ans:u.el.filter(i=>st.priv?.[i]?.ans!==undefined)}:null,left:st.end?Math.max(0,st.end-Date.now()):0}}
-  const tell=()=>room.send(pub());
+  // первое сообщение уходит сразу, частые следующие склеиваются: иначе ретранслятор режет поток при большой компании
+  const calm=(f,ms)=>{let t=0,again=false;const go=()=>{if(t){again=true;return}f();t=setTimeout(()=>{t=0;if(again){again=false;go()}},ms)};return go};
+  const tell=calm(()=>room.send(pub()),120);
   function press(id,at){
     const now=Date.now();if(st.stage!=='ask'&&!presses.length)return;if(st.blocked.includes(id)||!st.players.some(p=>p.id===id)||presses.some(p=>p.id===id))return;
     if(presses.length&&(now-presses[0].got>LATE||!['ask','listen'].includes(st.stage)))return;
@@ -42,11 +44,18 @@ const Net=(()=>{
   function result(){onhost({t:'buzz',seq:st.seq,order:order()});tell()}
   function take(d){
     const id='p'+String(d.id||'').slice(0,16);if(!/^p[0-9a-f]{12}$/.test(id))return;const now=Date.now(),p=phones.get(id);
-    if(d.t==='hello')return room.send({t:'here',to:d.id});
+    if(d.t==='hello')return room.send({t:'here',to:d.id,host:!!hostId&&hostId!==d.id});
     if(d.t==='sync')return room.send({t:'sync',to:d.id,a:d.a,now});
+    if(d.t==='host'){ // ведущий один: роль занята, пока её не отдадут или не сменят на табло
+      if(hostId&&hostId!==d.id)return room.send({t:'err',to:d.id,code:'host'});
+      setHost(d.id);if(phones.delete(id)){onhost({t:'gone',id});roster()}
+      return room.send({t:'hostok',to:d.id,key:hkey});
+    }
+    if(d.t==='leave'){if(p){p.on=false;roster()}return}
     if(d.t==='join'){
+      if(hostId===d.id)hostReset();
       const n=String(d.name||'').replace(/\s+/g,' ').trim().slice(0,18);if(!n)return;const same=[...phones].find(([i,x])=>i!==id&&x.n.toLowerCase()===n.toLowerCase());
-      if(same&&same[1].on)return room.send({t:'err',to:d.id,code:'taken'});if(!p&&phones.size>=MAX)return room.send({t:'err',to:d.id,code:'full'});
+      if(same&&same[1].on)return room.send({t:'err',to:d.id,code:'taken'});
       if(same)phones.delete(same[0]);phones.set(id,{n,on:true,at:now});if(!p)onhost({t:'seen'});roster();room.send({t:'ok',to:d.id});return tell();
     }
     if(!p)return room.send({t:'err',to:d.id,code:'join'});p.at=now;if(!p.on){p.on=true;roster()}
@@ -54,19 +63,21 @@ const Net=(()=>{
     if(d.t==='super'&&st.stage==='super'&&st.sup?.step===d.step&&['bet','q'].includes(d.step))onhost({t:'super',id,step:d.step,v:String(d.v??'').slice(0,80)});
   }
   // окно ведущего: отдельный ключ и отдельный канал
+  let hostId='';try{hostId=localStorage.getItem('svoyak-hostid')||''}catch{}
+  const setHost=v=>{hostId=v;try{localStorage.setItem('svoyak-hostid',v)}catch{}count()};
   let hkey='',hroom=null,hst=null;const hosts=new Map(),done=new Set();
   const newKey=()=>{hkey=[...crypto.getRandomValues(new Uint32Array(12))].map(x=>x%10).join('');try{localStorage.setItem('svoyak-host',hkey)}catch{}};
   try{hkey=localStorage.getItem('svoyak-host')||''}catch{}if(!/^\d{12}$/.test(hkey))newKey();
-  const tellHost=()=>{if(hst&&hroom)hroom.send({t:'host',v:ver(),...hst})};
-  const count=()=>onhost({t:'hosts',n:hosts.size});
+  const tellHost=calm(()=>{if(hst&&hroom)hroom.send({t:'host',v:ver(),...hst})},120);
+  const count=()=>onhost({t:'hosts',n:hosts.size,taken:!!hostId});
   function hostTake(d){
     const id=String(d.id||'').slice(0,16);if(!id)return;const nw=!hosts.has(id);hosts.set(id,Date.now());if(nw)count();
     if(d.t==='hello')tellHost();
+    if(d.t==='free')return hostReset();
     if(d.t==='act'){const n=String(d.n);if(!done.has(n)){done.add(n);onhost(d)}hroom.send({t:'did',n});}
   }
   function hostStart(){hroom?.close();hroom=new Room('host'+hkey,'h',hostTake)}
-  function hostReset(){hosts.clear();newKey();hostStart();tellHost()}
-  const hostUrl=()=>{const u=new URL('h.html',location.href);u.hash='';u.search='?h='+hkey;return u.href};
+  function hostReset(){const old=hroom;hroom=null;old?.send({t:'gone'});setTimeout(()=>old?.close(),1500);hosts.clear();newKey();hostStart();setHost('')}
   function start(){hostStart();room=new Room(pin,'h',take,()=>onhost({t:'link'}))}
   function post(p,d){
     if(p==='state'){if(d.seq!==st.seq)presses=[];st=d;tell()}
@@ -76,10 +87,10 @@ const Net=(()=>{
     return Promise.resolve({});
   }
   function on(f){
-    onhost=f;start();roster();
+    onhost=f;start();roster();count();
     setInterval(()=>{const now=Date.now();let ch=false;for(const p of phones.values())if(p.on&&now-p.at>13000){p.on=false;ch=true}if(ch)roster();tell();let g=false;for(const[i,t]of hosts)if(now-t>13000){hosts.delete(i);g=true}if(g)count();tellHost()},4000);
     if(tabs){tabs.onmessage=e=>{if(e.data!==me){room.close();hroom.close();onhost({t:'bye'})}};tabs.postMessage(me)}
   }
   function info(){const base=new URL('p.html',location.href);base.search=base.hash='';const url=base.href+'?k='+pin,n=room?room.count():0;return{url,qr:qrSvg(url),pin,addr:base.host+base.pathname,up:n>0}}
-  return{post,on,info,hostUrl,hostReset};
+  return{post,on,info,hostReset};
 })();

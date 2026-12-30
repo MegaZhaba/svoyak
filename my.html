@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Свояк: свои вопросы</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&family=Unbounded:wght@600;800&display=swap">
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;color-scheme:dark;color:#fff;font:17px/1.4 Rubik,system-ui,sans-serif;background:repeating-linear-gradient(90deg,#b80f2a 0 34px,#a90c25 34px 58px,#c41530 58px 80px) fixed}
+main{max-width:980px;margin:auto;padding:16px 16px 40px;display:grid;gap:16px}
+h1{font:800 28px/1.1 Unbounded,system-ui,sans-serif;margin:0}h2{font:600 20px/1.2 Unbounded,system-ui,sans-serif;margin:0}p{margin:0}
+button,.btn{min-height:46px;border:0;border-radius:12px;padding:8px 16px;font:inherit;font-weight:500;color:#fff;background:#4d0716;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+.sun{background:#ffd43b;color:#2b030b;font-weight:700}button:disabled{opacity:.45;cursor:default}:focus-visible{outline:3px solid #fff;outline-offset:2px}
+input,textarea,select{width:100%;min-height:46px;font:inherit;color:#fff;background:#2b030b;border:2px solid #a8475a;border-radius:12px;padding:9px 12px}textarea{resize:vertical;field-sizing:content}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.box{background:#4d0716;border-radius:18px;padding:16px;display:grid;gap:14px}.box button{background:#8a0c21}.box button.sun{background:#ffd43b}
+.top{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.t{background:#6d0b20;border-radius:14px;padding:12px;display:grid;gap:8px}.t .h{display:flex;gap:8px}.t .h input{font-weight:700}.t .h button{flex:none}
+.r{display:grid;grid-template-columns:62px minmax(0,2fr) minmax(0,1fr);gap:8px;align-items:start}.r b{color:#ffd43b;padding-top:11px;text-align:right}.r.s{grid-template-columns:minmax(0,1fr) minmax(0,2fr) minmax(0,1fr) auto}
+#msg{min-height:24px;font-weight:500;color:#ffd43b}#cnt{font-weight:500}.box small{color:#ffd9d6;font-size:15px}
+@media(max-width:640px){.top{grid-template-columns:1fr}.r{grid-template-columns:52px minmax(0,1fr)}.r input{grid-column:2}.r.s{grid-template-columns:1fr}.r.s input{grid-column:auto}}
+</style></head><body><main>
+<div class="bar"><h1 style="margin-right:auto">Свои вопросы</h1><a class="btn" href="index.html">Готовая игра</a></div>
+<div class="box"><div class="top"><label>Игра<select id="sel"></select></label><label>Название<input id="name" maxlength="40"></label></div>
+<p id="cnt"></p><div class="bar"><button id="play" class="sun">Играть</button><button id="add">Новая пустая игра</button><button id="share">Скопировать ссылку на игру</button><button id="down">Скачать файлом</button><button id="up">Загрузить файл</button><button id="del">Удалить игру</button><input id="file" type="file" accept=".json,application/json" hidden></div>
+<p id="msg" aria-live="polite"></p><small>Всё сохраняется само в этом браузере. Чтобы открыть игру на другом компьютере, скопируйте ссылку или скачайте файл. По ссылке видны и ответы, поэтому игрокам её не давайте.</small></div>
+<div id="rounds" style="display:grid;gap:16px"></div>
+</main><script>
+{
+const $=i=>document.getElementById(i),K='svoyak-packs',esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const uid=()=>Math.random().toString(36).slice(2,9),topic=()=>({id:'m'+uid(),name:'',q:Array.from({length:5},()=>['',''])}),blank=(name='Моя игра')=>({id:uid(),name,rounds:[[topic()],[],[]],sup:[]});
+const S=(x,n)=>String(x??'').slice(0,n);
+// чужой файл или ссылка: берём только известные поля
+function clean(x){const T=t=>({id:'m'+uid(),name:S(t?.name,40),q:[0,1,2,3,4].map(i=>[S(t?.q?.[i]?.[0],400),S(t?.q?.[i]?.[1],120)])});
+  if(!x||!Array.isArray(x.rounds))throw 0;return{id:uid(),name:S(x.name,40)||'Моя игра',rounds:[0,1,2].map(i=>(Array.isArray(x.rounds[i])?x.rounds[i]:[]).slice(0,30).map(T)),sup:(Array.isArray(x.sup)?x.sup:[]).slice(0,30).map(t=>({name:S(t?.name,40),q:[S(t?.q?.[0],400),S(t?.q?.[1],120)]}))}}
+let L=[];try{L=JSON.parse(localStorage.getItem(K))||[]}catch{}
+if(!L.length)L=[blank()];let cur=L.find(p=>p.id===new URLSearchParams(location.search).get('id'))||L.at(-1),sure=0;
+const msg=t=>$('msg').textContent=t,full=q=>q[0].trim()&&q[1].trim();
+function save(){try{localStorage.setItem(K,JSON.stringify(L))}catch{msg('Браузер не даёт сохранить. Скачайте игру файлом.')}count()}
+function count(){
+  const q=cur.rounds.flat().flatMap(t=>t.q),ok=q.filter(full).length,half=q.filter(x=>!full(x)&&(x[0].trim()||x[1].trim())).length,no=cur.rounds.flat().some(t=>!t.name.trim()&&t.q.some(full)),s=cur.sup.filter(x=>x.name.trim()&&full(x.q)).length;
+  $('cnt').textContent=`Готовых вопросов: ${ok}. ${half?`Не хватает вопроса или ответа: ${half}, они в игру не попадут. `:''}${no?'У одной из рубрик нет названия. ':''}${s?'Супер-игра есть.':'Супер-игры нет.'}`;$('play').disabled=!ok;
+}
+function draw(){
+  $('sel').innerHTML=L.map(p=>`<option value="${p.id}" ${p===cur?'selected':''}>${esc(p.name||'Без названия')}</option>`).join('');$('name').value=cur.name;
+  $('rounds').innerHTML=cur.rounds.map((r,i)=>`<section class="box"><h2>Раунд ${i+1}</h2>${r.map((t,j)=>`<div class="t" data-k="${i}.${j}"><div class="h"><input data-f="name" maxlength="40" placeholder="Название рубрики" aria-label="Название рубрики" value="${esc(t.name)}"><button data-x="rm">Удалить</button></div>${t.q.map((q,n)=>`<div class="r"><b>${(n+1)*100*(i+1)}</b><textarea rows="1" data-f="${n}.0" maxlength="400" placeholder="Вопрос" aria-label="Вопрос за ${(n+1)*100*(i+1)}">${esc(q[0])}</textarea><input data-f="${n}.1" maxlength="120" placeholder="Ответ" aria-label="Ответ за ${(n+1)*100*(i+1)}" value="${esc(q[1])}"></div>`).join('')}</div>`).join('')}<div><button data-add="${i}">Добавить рубрику</button></div></section>`).join('')
+  +`<section class="box"><h2>Супер-игра</h2><p>Игроки видят тему, делают ставки и пишут ответ на телефоне. Можно оставить пустой. Если тем несколько, выпадет случайная.</p>${cur.sup.map((t,j)=>`<div class="r s t" data-k="s.${j}"><input data-f="name" maxlength="40" placeholder="Тема" aria-label="Тема супер-игры" value="${esc(t.name)}"><textarea rows="1" data-f="0" maxlength="400" placeholder="Вопрос" aria-label="Вопрос супер-игры">${esc(t.q[0])}</textarea><input data-f="1" maxlength="120" placeholder="Ответ" aria-label="Ответ супер-игры" value="${esc(t.q[1])}"><button data-x="rm">Удалить</button></div>`).join('')}<div><button data-add="s">Добавить вопрос супер-игры</button></div></section>`;
+  count();
+}
+const place=e=>{const k=e.closest('[data-k]').dataset.k.split('.');return[k[0]==='s'?cur.sup:cur.rounds[k[0]],+k[1]]};
+$('rounds').oninput=e=>{const f=e.target.dataset.f;if(!f)return;const[l,j]=place(e.target),t=l[j],v=e.target.value;if(f==='name')t.name=v;else if(f.includes('.')){const[a,b]=f.split('.');t.q[a][b]=v}else t.q[f]=v;save()};
+$('rounds').onclick=e=>{const d=e.target.dataset;
+  if(d.add!==undefined){if(d.add==='s')cur.sup.push({name:'',q:['','']});else cur.rounds[d.add].push(topic());save();draw();const s=$('rounds').children[d.add==='s'?3:+d.add];[...s.querySelectorAll('[data-f=name]')].at(-1).focus()}
+  if(d.x==='rm'){const[l,j]=place(e.target),t=l[j];if((t.name||t.q.flat().some(Boolean))&&e.target.textContent!=='Точно?'){e.target.textContent='Точно?';return}l.splice(j,1);save();draw()}};
+$('name').oninput=e=>{cur.name=e.target.value;$('sel').selectedOptions[0].textContent=cur.name||'Без названия';save()};
+$('sel').onchange=e=>{cur=L.find(p=>p.id===e.target.value);draw()};
+$('add').onclick=()=>{cur=blank('Моя игра '+(L.length+1));L.push(cur);save();draw();msg('Новая пустая игра создана.')};
+$('del').onclick=()=>{if(!sure){$('del').textContent='Точно удалить?';sure=setTimeout(()=>{sure=0;$('del').textContent='Удалить игру'},4000);return}clearTimeout(sure);sure=0;$('del').textContent='Удалить игру';L=L.filter(p=>p!==cur);try{localStorage.removeItem('svoyak2-my-'+cur.id)}catch{}if(!L.length)L=[blank()];cur=L.at(-1);save();draw();msg('Игра удалена.')};
+$('play').onclick=()=>{save();location.href='index.html?my='+cur.id};
+const out=()=>JSON.stringify({name:cur.name,rounds:cur.rounds.map(r=>r.map(t=>({name:t.name,q:t.q}))),sup:cur.sup});
+$('down').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([out()],{type:'application/json'}));a.download=(cur.name||'svoyak').replace(/[\\/:*?"<>|]/g,'')+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};
+function take(x,t){try{cur=clean(x);L.push(cur);save();draw();msg(t+' «'+cur.name+'».')}catch{msg('Не получилось прочитать игру: файл или ссылка повреждены.')}}
+$('up').onclick=()=>$('file').click();$('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;let x=null;try{x=JSON.parse(await f.text())}catch{}take(x,'Загружена игра')};
+const pipe=async(b,s)=>new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(s)).arrayBuffer());
+$('share').onclick=async()=>{
+  const b=await pipe(new TextEncoder().encode(out()),new CompressionStream('deflate-raw')),u=new URL('my.html',location.href);u.search='';u.hash='g='+btoa(Array.from(b,c=>String.fromCharCode(c)).join('')).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+  try{await navigator.clipboard.writeText(u.href);msg('Ссылка скопирована. Кто её откроет, получит копию игры вместе с ответами.')}catch{prompt('Скопируйте ссылку:',u.href)}};
+async function fromLink(){const m=location.hash.match(/^#g=([\w-]+)$/);if(!m)return;history.replaceState(null,'',location.pathname);let x=null;
+  try{x=JSON.parse(new TextDecoder().decode(await pipe(Uint8Array.from(atob(m[1].replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)),new DecompressionStream('deflate-raw'))))}catch{}take(x,'Добавлена игра')}
+draw();fromLink();addEventListener('hashchange',fromLink);
+}
+</script></body></html>
